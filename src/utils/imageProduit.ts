@@ -33,7 +33,7 @@ export function compresserImageProduit(fichier: File, tailleMax = 360): Promise<
         ctx.drawImage(img, 0, 0, largeur, hauteur);
 
         const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
-        resolve(dataUrl);
+        resolve(dataUrl.length <= 380000 ? dataUrl : canvas.toDataURL('image/jpeg', 0.5));
       };
       img.onerror = () => reject(new Error('Impossible de lire ce fichier image.'));
       img.src = String(lecteur.result);

@@ -147,6 +147,8 @@ export default function VentesCaissePage({
   } | null>(null);
   const timerRetourScanRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timerInfoImpressionRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerAutoPrintRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerSuggestionsRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const panierRef = useRef<LigneVente[]>(panier);
   const [erreur, setErreur] = useState('');
   const [infoImpression, setInfoImpression] = useState('');
@@ -162,6 +164,12 @@ export default function VentesCaissePage({
       }
       if (timerInfoImpressionRef.current) {
         clearTimeout(timerInfoImpressionRef.current);
+      }
+      if (timerAutoPrintRef.current) {
+        clearTimeout(timerAutoPrintRef.current);
+      }
+      if (timerSuggestionsRef.current) {
+        clearTimeout(timerSuggestionsRef.current);
       }
     };
   }, []);
@@ -583,6 +591,11 @@ export default function VentesCaissePage({
       return;
     }
 
+    if (panier.length > 100) {
+      signaleErreur('Maximum 100 articles différents par facture. Validez en deux ventes.');
+      return;
+    }
+
     // Vérifie que le stock actuel couvre bien chaque ligne du panier
     for (const ligne of panier) {
       const produitActuel = produits.find((p) => p.id === ligne.produitId);
@@ -658,7 +671,8 @@ export default function VentesCaissePage({
     setApercuOuvert(true);
     if (parametres.impressionAutoVente) {
       const formatCible = parametres.formatImpressionDefaut ?? formatImpression;
-      setTimeout(() => {
+      if (timerAutoPrintRef.current) clearTimeout(timerAutoPrintRef.current);
+      timerAutoPrintRef.current = setTimeout(() => {
         imprimerOuTelechargerFacture(nouvelleVente, parametres, formatCible, designA4);
       }, 220);
     }
@@ -669,7 +683,7 @@ export default function VentesCaissePage({
   return (
     <div className="space-y-3">
       {/* Barre supérieure : recherche pleine largeur + bouton Panier + Dernier reçu */}
-      <section className="no-print rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm sm:sticky sm:top-[calc(4rem+env(safe-area-inset-top,0px))] sm:z-10 dark:border-slate-800 dark:bg-slate-900">
+      <section className="no-print rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm sm:sticky sm:top-[calc(3.25rem+env(safe-area-inset-top,0px))] sm:z-10 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
@@ -1028,7 +1042,10 @@ export default function VentesCaissePage({
                     type="text"
                     value={clientNom}
                     onFocus={() => setSuggestionsOuvertes(true)}
-                    onBlur={() => setTimeout(() => setSuggestionsOuvertes(false), 150)}
+                    onBlur={() => {
+                      if (timerSuggestionsRef.current) clearTimeout(timerSuggestionsRef.current);
+                      timerSuggestionsRef.current = setTimeout(() => setSuggestionsOuvertes(false), 150);
+                    }}
                     onChange={(e) => {
                       setClientNom(e.target.value);
                       setSuggestionsOuvertes(true);

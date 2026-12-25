@@ -1002,7 +1002,11 @@ export async function fsEnregistrerPaiementCredit(
       const v = vSnap.data() as Vente;
       const list = Array.isArray(v.paiementsCredit) ? [...v.paiementsCredit] : [];
       if (list.some((item) => item.id === paiement.id)) return;
-      const nouveauPaye = Math.min(Number(v.total ?? 0), Number(v.montantPaye ?? 0) + paiement.montant);
+      const montantPropre = nonNeg(paiement.montant);
+      const nouveauPaye = Math.min(
+        nonNeg(v.total),
+        nonNeg(v.montantPaye) + montantPropre
+      );
       const modeValide = ['Especes', 'Orange Money', 'Moov Money', 'Carte'].includes(
         paiement.modePaiement
       )
@@ -1011,7 +1015,7 @@ export async function fsEnregistrerPaiementCredit(
       const cleanPayment: Record<string, unknown> = {
         id: trunc(paiement.id, 128),
         date: trunc(paiement.date, 40),
-        montant: nonNeg(paiement.montant),
+        montant: montantPropre,
         modePaiement: modeValide,
       };
       if (paiement.note?.trim()) cleanPayment.note = trunc(paiement.note.trim(), 200);
@@ -1053,11 +1057,12 @@ export async function fsEnregistrerMouvementStock(mouvement: MouvementStock): Pr
       const pRef = subDoc('produits', mouvement.produitId);
       const pSnap = await tx.get(pRef);
       if (pSnap.exists()) {
-        const currentStock = Number(pSnap.data().stock ?? 0);
+        const currentStock = nonNeg(pSnap.data().stock);
+        const qte = nonNeg(mouvement.quantite);
         const newStock =
           mouvement.type === 'entree'
-            ? currentStock + mouvement.quantite
-            : Math.max(0, currentStock - mouvement.quantite);
+            ? currentStock + qte
+            : Math.max(0, currentStock - qte);
         tx.update(pRef, {
           stock: newStock,
           updatedAt: serverTimestamp(),
@@ -1091,7 +1096,8 @@ export async function fsEnregistrerMouvementsStockLot(
 
         const deltas = new Map<string, number>();
         for (const m of nouveaux) {
-          const d = m.type === 'entree' ? m.quantite : -m.quantite;
+          const qte = nonNeg(m.quantite);
+          const d = m.type === 'entree' ? qte : -qte;
           deltas.set(m.produitId, (deltas.get(m.produitId) ?? 0) + d);
         }
         const updates: Array<{ ref: ReturnType<typeof doc>; newStock: number }> = [];
@@ -1101,7 +1107,7 @@ export async function fsEnregistrerMouvementsStockLot(
           if (pSnap.exists()) {
             updates.push({
               ref: pRef,
-              newStock: Math.max(0, Number(pSnap.data().stock ?? 0) + d),
+              newStock: Math.max(0, nonNeg(pSnap.data().stock) + d),
             });
           }
         }

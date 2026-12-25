@@ -272,8 +272,8 @@ export default function ParametresPage({
               <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 Synchronisation temps réel
               </h2>
-              {cloudActif && cloudEmail && (
-                <p className="text-xs text-slate-500 dark:text-slate-400">{cloudEmail}</p>
+              {cloudActif && (
+                <p className="text-xs text-slate-500 dark:text-slate-400">Connecté</p>
               )}
             </div>
           </div>

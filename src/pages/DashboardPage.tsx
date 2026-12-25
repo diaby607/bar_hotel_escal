@@ -23,18 +23,22 @@ export default function DashboardPage({ donnees, role, onAllerPage }: DashboardP
 
   const resume = useMemo(() => {
     const chiffreAffaires = ventes.reduce(
-      (acc, v) => acc + (v.estCredit ? Math.min(v.total, v.montantPaye ?? 0) : v.total),
+      (acc, v) =>
+        acc + (v.estCredit ? Math.max(0, Math.min(v.total, v.montantPaye ?? 0)) : Math.max(0, v.total)),
       0
     );
     const creditsEnCours = ventes.reduce(
-      (acc, v) => acc + (v.estCredit ? Math.max(0, v.total - (v.montantPaye ?? 0)) : 0),
+      (acc, v) => acc + (v.estCredit ? Math.max(0, v.total - Math.max(0, v.montantPaye ?? 0)) : 0),
       0
     );
     const nbCreditsOuverts = ventes.filter(
-      (v) => v.estCredit && v.total - (v.montantPaye ?? 0) > 0
+      (v) => v.estCredit && v.total - Math.max(0, v.montantPaye ?? 0) > 0
     ).length;
-    const valeurStock = produits.reduce((acc, p) => acc + p.prixAchat * p.stock, 0);
-    const totalDepenses = depenses.reduce((acc, d) => acc + d.montant, 0);
+    const valeurStock = produits.reduce(
+      (acc, p) => acc + Math.max(0, p.prixAchat) * Math.max(0, p.stock),
+      0
+    );
+    const totalDepenses = depenses.reduce((acc, d) => acc + Math.max(0, d.montant), 0);
     const alertes = produits.filter((p) => getStatutStock(p.stock, p.seuil) !== 'en_stock');
 
     return {

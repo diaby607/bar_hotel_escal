@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, Download, Printer, Trash2 } from 'lucide-react';
 import ModalSuppressionCA from '../components/ModalSuppressionCA';
 import {
@@ -48,6 +48,13 @@ export default function RapportsPage({
   const [anneeChoisie, setAnneeChoisie] = useState(aujourdhui.slice(0, 4));
   const [modalSuppressionOuverte, setModalSuppressionOuverte] = useState(false);
   const [infoImpression, setInfoImpression] = useState('');
+  const timerInfoRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerInfoRef.current) clearTimeout(timerInfoRef.current);
+    };
+  }, []);
 
   const peutSupprimerCA = role === 'super_admin' || role === 'admin';
 
@@ -225,7 +232,8 @@ export default function RapportsPage({
 
   const afficherInfo = (msg: string) => {
     setInfoImpression(msg);
-    setTimeout(() => setInfoImpression(''), 4000);
+    if (timerInfoRef.current) clearTimeout(timerInfoRef.current);
+    timerInfoRef.current = setTimeout(() => setInfoImpression(''), 4000);
   };
 
   const gererImpression = () => {
