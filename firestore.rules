@@ -1,0 +1,421 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Global default-deny safety net
+    // -------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Reusable global primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
+    }
+
+    function callerEmailHash() {
+      return hashing.sha256(request.auth.token.email.lower().toUtf8()).toHexString().lower();
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email.lower() == 'diaby607622@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isShopMember(shopId) {
+      return isAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/shops/$(shopId)/authorizedEmails/$(callerEmailHash()))
+      );
+    }
+
+    function isShopAdmin(shopId) {
+      return isAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/shops/$(shopId)/authorizedEmails/$(callerEmailHash())) &&
+        get(/databases/$(database)/documents/shops/$(shopId)/authorizedEmails/$(callerEmailHash())).data.role == 'admin'
+      );
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, field, minVal) {
+      return !(field in data) || ((data[field] is int || data[field] is float) && data[field] >= minVal);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isNonNegNumber(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity validation blueprints
+    // -------------------------------------------------------------------------
+    function isValidAdminRegistry(data) {
+      return data.keys().hasAll(['email', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'createdAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidShop(data, shopId) {
+      return data.keys().hasAll(['shopId', 'name', 'ownerId', 'seeded', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['shopId', 'name', 'ownerId', 'seeded', 'createdAt', 'updatedAt']) &&
+        data.shopId == shopId && isValidId(data.shopId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.seeded is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuthorizedEmail(data, shopId) {
+      return data.keys().hasAll(['shopId', 'email', 'nom', 'role', 'addedBy', 'createdAt']) &&
+        data.keys().hasOnly(['shopId', 'email', 'nom', 'role', 'addedBy', 'createdAt']) &&
+        data.shopId == shopId && isValidId(data.shopId) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.nom is string && data.nom.size() >= 1 && data.nom.size() <= 100 &&
+        data.role in ['admin', 'comptable', 'caissier'] &&
+        data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidParametres(data, shopId) {
+      return data.keys().hasAll([
+          'shopId', 'nomBoutique', 'sousTitre', 'telephone', 'adresse',
+          'nomGerant', 'roleGerant', 'devise', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'shopId', 'nomBoutique', 'sousTitre', 'telephone', 'adresse',
+          'nomGerant', 'roleGerant', 'devise', 'logoDataUrl', 'piedFacture',
+          'designFactureA4', 'formatImpressionDefaut', 'modePdv',
+          'impressionAutoVente', 'limiteCredit', 'modeLimiteCredit', 'theme', 'updatedAt'
+        ]) &&
+        data.shopId == shopId && isValidId(data.shopId) &&
+        data.nomBoutique is string && data.nomBoutique.size() >= 1 && data.nomBoutique.size() <= 120 &&
+        data.sousTitre is string && data.sousTitre.size() <= 160 &&
+        data.telephone is string && data.telephone.size() <= 60 &&
+        data.adresse is string && data.adresse.size() <= 200 &&
+        data.nomGerant is string && data.nomGerant.size() <= 100 &&
+        data.roleGerant is string && data.roleGerant.size() <= 60 &&
+        data.devise is string && data.devise.size() >= 1 && data.devise.size() <= 20 &&
+        isOptionalString(data, 'logoDataUrl', 400000) &&
+        isOptionalString(data, 'piedFacture', 240) &&
+        (!('designFactureA4' in data) || data.designFactureA4 in ['classique_bleu', 'moderne_emeraude', 'prestige_noir', 'minimal_epure']) &&
+        (!('formatImpressionDefaut' in data) || data.formatImpressionDefaut in ['ticket_58', 'ticket_80', 'a5_compact', 'a4_pro']) &&
+        isOptionalBool(data, 'modePdv') &&
+        isOptionalBool(data, 'impressionAutoVente') &&
+        isOptionalNumber(data, 'limiteCredit', 0) &&
+        (!('modeLimiteCredit' in data) || data.modeLimiteCredit in ['par_client', 'globale']) &&
+        (!('theme' in data) || data.theme in ['clair', 'sombre']) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminSecretConfig(data, shopId) {
+      return data.keys().hasAll(['shopId', 'codeMaitreAdmin', 'updatedAt']) &&
+        data.keys().hasOnly(['shopId', 'codeMaitreAdmin', 'updatedAt']) &&
+        data.shopId == shopId && isValidId(data.shopId) &&
+        data.codeMaitreAdmin is string && data.codeMaitreAdmin.size() >= 1 && data.codeMaitreAdmin.size() <= 64 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCategorie(data, shopId, categorieId) {
+      return data.keys().hasAll(['shopId', 'id', 'nom', 'description', 'updatedAt']) &&
+        data.keys().hasOnly(['shopId', 'id', 'nom', 'description', 'updatedAt']) &&
+        data.shopId == shopId && isValidId(data.shopId) &&
+        data.id == categorieId && isValidId(data.id) &&
+        data.nom is string && data.nom.size() >= 1 && data.nom.size() <= 100 &&
+        data.description is string && data.description.size() <= 400 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProduit(data, shopId, produitId) {
+      return data.keys().hasAll([
+          'shopId', 'id', 'reference', 'codeBarre', 'nom', 'description',
+          'categorieId', 'prixAchat', 'prixVente', 'stock', 'seuil', 'dateAjout', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'shopId', 'id', 'reference', 'codeBarre', 'codeQr', 'nom', 'description',
+          'categorieId', 'prixAchat', 'prixVente', 'stock', 'seuil', 'dateAjout',
+          'imageDataUrl', 'updatedAt'
+        ]) &&
+        data.shopId == shopId && isValidId(data.shopId) &&
+        data.id == produitId && isValidId(data.id) &&
+        data.reference is string && data.reference.size() <= 80 &&
+        data.codeBarre is string && data.codeBarre.size() <= 80 &&
+        isOptionalString(data, 'codeQr', 120) &&
+        data.nom is string && data.nom.size() >= 1 && data.nom.size() <= 160 &&
+        data.description is string && data.description.size() <= 600 &&
+        data.categorieId is string && data.categorieId.size() <= 128 &&
+        isNonNegNumber(data.prixAchat) &&
+        isNonNegNumber(data.prixVente) &&
+        isNonNegNumber(data.stock) &&
+        isNonNegNumber(data.seuil) &&
+        data.dateAjout is string && data.dateAjout.size() <= 40 &&
+        isOptionalString(data, 'imageDataUrl', 400000) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVente(data, shopId, venteId) {
+      return data.keys().hasAll([
+          'shopId', 'id', 'numeroFacture', 'date', 'clientNom',
+          'modePaiement', 'lignes', 'total', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'shopId', 'id', 'numeroFacture', 'date', 'clientNom', 'clientTelephone',
+          'modePaiement', 'lignes', 'sousTotalBrut', 'remise', 'total', 'vendeur',
+          'estCredit', 'montantPaye', 'dateEcheanceCredit', 'paiementsCredit', 'updatedAt'
+        ]) &&
+        data.shopId == shopId && isValidId(data.shopId) &&
+        data.id == venteId && isValidId(data.id) &&
+        data.numeroFacture is string && data.numeroFacture.size() >= 1 && data.numeroFacture.size() <= 64 &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 40 &&
+        data.clientNom is string && data.clientNom.size() >= 1 && data.clientNom.size() <= 120 &&
+        isOptionalString(data, 'clientTelephone', 40) &&
+        data.modePaiement in ['Especes', 'Orange Money', 'Moov Money', 'Carte'] &&
+        data.lignes is list && data.lignes.size() >= 1 && data.lignes.size() <= 100 && data.lignes[0] is map &&
+        isOptionalNumber(data, 'sousTotalBrut', 0) &&
+        isOptionalNumber(data, 'remise', 0) &&
+        isNonNegNumber(data.total) &&
+        isOptionalString(data, 'vendeur', 100) &&
+        isOptionalBool(data, 'estCredit') &&
+        isOptionalNumber(data, 'montantPaye', 0) &&
+        isOptionalString(data, 'dateEcheanceCredit', 40) &&
+        (!('paiementsCredit' in data) || (
+          data.paiementsCredit is list &&
+          data.paiementsCredit.size() <= 100 &&
+          (data.paiementsCredit.size() == 0 || data.paiementsCredit[0] is map)
+        )) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMouvementStock(data, shopId, mouvementId) {
+      return data.keys().hasAll([
+          'shopId', 'id', 'produitId', 'nomProduit', 'type', 'quantite', 'motif', 'date', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'shopId', 'id', 'produitId', 'nomProduit', 'type', 'quantite', 'motif', 'date', 'createdAt'
+        ]) &&
+        data.shopId == shopId && isValidId(data.shopId) &&
+        data.id == mouvementId && isValidId(data.id) &&
+        data.produitId is string && data.produitId.size() >= 1 && data.produitId.size() <= 128 &&
+        data.nomProduit is string && data.nomProduit.size() >= 1 && data.nomProduit.size() <= 160 &&
+        data.type in ['entree', 'sortie'] &&
+        isNonNegNumber(data.quantite) &&
+        data.motif is string && data.motif.size() <= 240 &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 40 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDepense(data, shopId, depenseId) {
+      return data.keys().hasAll([
+          'shopId', 'id', 'libelle', 'categorie', 'montant', 'date', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'shopId', 'id', 'libelle', 'categorie', 'montant', 'date', 'utilisateur', 'createdAt'
+        ]) &&
+        data.shopId == shopId && isValidId(data.shopId) &&
+        data.id == depenseId && isValidId(data.id) &&
+        data.libelle is string && data.libelle.size() >= 1 && data.libelle.size() <= 160 &&
+        data.categorie in ['Loyer', 'Electricite', 'Transport', 'Salaires', 'Autre'] &&
+        isNonNegNumber(data.montant) &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 40 &&
+        isOptionalString(data, 'utilisateur', 100) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidApportCaisse(data, shopId, apportId) {
+      return data.keys().hasAll([
+          'shopId', 'id', 'libelle', 'montant', 'date', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'shopId', 'id', 'libelle', 'montant', 'date', 'utilisateur', 'createdAt'
+        ]) &&
+        data.shopId == shopId && isValidId(data.shopId) &&
+        data.id == apportId && isValidId(data.id) &&
+        data.libelle is string && data.libelle.size() >= 1 && data.libelle.size() <= 160 &&
+        isNonNegNumber(data.montant) &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 40 &&
+        isOptionalString(data, 'utilisateur', 100) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUtilisateur(data, shopId, utilisateurId) {
+      return data.keys().hasAll([
+          'shopId', 'id', 'nom', 'motDePasse', 'role', 'dateCreation', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'shopId', 'id', 'nom', 'nomUtilisateur', 'motDePasse', 'role', 'dateCreation', 'updatedAt'
+        ]) &&
+        data.shopId == shopId && isValidId(data.shopId) &&
+        data.id == utilisateurId && isValidId(data.id) &&
+        data.nom is string && data.nom.size() >= 1 && data.nom.size() <= 100 &&
+        isOptionalString(data, 'nomUtilisateur', 100) &&
+        data.motDePasse is string && data.motDePasse.size() >= 1 && data.motDePasse.size() <= 128 &&
+        data.role in ['admin', 'comptable', 'caissier'] &&
+        data.dateCreation is string && data.dateCreation.size() >= 1 && data.dateCreation.size() <= 40 &&
+        data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // /admins/{uid}
+    // -------------------------------------------------------------------------
+    match /admins/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid) && isValidAdminRegistry(incoming()) && incoming().createdAt == request.time;
+      allow update: if isValidAdminRegistry(incoming()) && isAdmin() && isValidId(uid) && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['email']);
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // -------------------------------------------------------------------------
+    // /shops/{shopId}
+    // -------------------------------------------------------------------------
+    match /shops/{shopId} {
+      allow get: if isValidId(shopId) && isShopMember(shopId);
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(shopId) && isValidShop(incoming(), shopId) && incoming().ownerId == request.auth.uid && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidShop(incoming(), shopId) && isAdmin() && isValidId(shopId) && incoming().ownerId == existing().ownerId && incoming().shopId == existing().shopId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'seeded', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(shopId);
+
+      // Authorized Google emails (SHA-256 hash doc ID)
+      match /authorizedEmails/{emailHash} {
+        allow get: if isValidId(shopId) && isValidId(emailHash) && isVerifiedUser() && (isAdmin() || emailHash == callerEmailHash());
+        allow list: if isAdmin() && resource.data.shopId == shopId;
+        allow create: if isAdmin() && isValidId(shopId) && isValidId(emailHash) && isValidAuthorizedEmail(incoming(), shopId) && incoming().addedBy == request.auth.uid && incoming().createdAt == request.time;
+        allow update: if isValidAuthorizedEmail(incoming(), shopId) && isAdmin() && isValidId(shopId) && isValidId(emailHash) && incoming().shopId == existing().shopId && incoming().email == existing().email && incoming().addedBy == existing().addedBy && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['nom', 'role']);
+        allow delete: if isAdmin() && isValidId(shopId) && isValidId(emailHash);
+      }
+
+      // Shop settings (non-secret)
+      match /meta/{metaId} {
+        allow get: if isValidId(shopId) && isValidId(metaId) && metaId == 'parametres' && isShopMember(shopId);
+        allow list: if false;
+        allow create: if isValidId(shopId) && metaId == 'parametres' && isShopAdmin(shopId) && isValidParametres(incoming(), shopId) && incoming().updatedAt == request.time;
+        allow update: if isValidParametres(incoming(), shopId) && isValidId(shopId) && metaId == 'parametres' && incoming().shopId == existing().shopId && incoming().updatedAt == request.time && (
+          (isShopAdmin(shopId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'nomBoutique', 'sousTitre', 'telephone', 'adresse', 'nomGerant',
+            'roleGerant', 'devise', 'logoDataUrl', 'piedFacture', 'designFactureA4',
+            'formatImpressionDefaut', 'modePdv', 'impressionAutoVente',
+            'limiteCredit', 'modeLimiteCredit', 'theme', 'updatedAt'
+          ])) ||
+          (isShopMember(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'updatedAt']))
+        );
+        allow delete: if isAdmin() && isValidId(shopId) && metaId == 'parametres';
+      }
+
+      // Admin-only secret config (master code isolated from non-admin members)
+      match /secrets/{secretId} {
+        allow get: if isAdmin() && isValidId(shopId) && secretId == 'adminConfig';
+        allow list: if false;
+        allow create: if isAdmin() && isValidId(shopId) && secretId == 'adminConfig' && isValidAdminSecretConfig(incoming(), shopId) && incoming().updatedAt == request.time;
+        allow update: if isValidAdminSecretConfig(incoming(), shopId) && isAdmin() && isValidId(shopId) && secretId == 'adminConfig' && incoming().shopId == existing().shopId && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['codeMaitreAdmin', 'updatedAt']);
+        allow delete: if isAdmin() && isValidId(shopId) && secretId == 'adminConfig';
+      }
+
+      // Categories
+      match /categories/{categorieId} {
+        allow get: if isValidId(shopId) && isValidId(categorieId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId) && resource.data.shopId == shopId;
+        allow create: if isValidId(shopId) && isValidId(categorieId) && isValidCategorie(incoming(), shopId, categorieId) && isShopMember(shopId) && incoming().updatedAt == request.time;
+        allow update: if isValidCategorie(incoming(), shopId, categorieId) && isValidId(shopId) && isValidId(categorieId) && isShopAdmin(shopId) && incoming().shopId == existing().shopId && incoming().id == existing().id && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['nom', 'description', 'updatedAt']);
+        allow delete: if isValidId(shopId) && isValidId(categorieId) && isShopAdmin(shopId);
+      }
+
+      // Products (stock updates allowed for all shop members during sales; full edits/deletes for shop admins)
+      match /produits/{produitId} {
+        allow get: if isValidId(shopId) && isValidId(produitId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId) && resource.data.shopId == shopId;
+        allow create: if isValidId(shopId) && isValidId(produitId) && isValidProduit(incoming(), shopId, produitId) && isShopMember(shopId) && incoming().updatedAt == request.time;
+        allow update: if isValidProduit(incoming(), shopId, produitId) && isValidId(shopId) && isValidId(produitId) && incoming().shopId == existing().shopId && incoming().id == existing().id && incoming().updatedAt == request.time && (
+          (isShopAdmin(shopId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'reference', 'codeBarre', 'codeQr', 'nom', 'description',
+            'categorieId', 'prixAchat', 'prixVente', 'stock', 'seuil',
+            'dateAjout', 'imageDataUrl', 'updatedAt'
+          ])) ||
+          (isShopMember(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']))
+        );
+        allow delete: if isValidId(shopId) && isValidId(produitId) && isShopAdmin(shopId);
+      }
+
+      // Sales & Credit Invoices
+      match /ventes/{venteId} {
+        allow get: if isValidId(shopId) && isValidId(venteId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId) && resource.data.shopId == shopId;
+        allow create: if isValidId(shopId) && isValidId(venteId) && isValidVente(incoming(), shopId, venteId) && isShopMember(shopId) && incoming().updatedAt == request.time;
+        allow update: if isValidVente(incoming(), shopId, venteId) && isValidId(shopId) && isValidId(venteId) && incoming().shopId == existing().shopId && incoming().id == existing().id && incoming().updatedAt == request.time && (
+          (isShopMember(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['montantPaye', 'paiementsCredit', 'dateEcheanceCredit', 'updatedAt'])) ||
+          (isShopAdmin(shopId) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'numeroFacture', 'date', 'clientNom', 'clientTelephone', 'modePaiement',
+            'lignes', 'sousTotalBrut', 'remise', 'total', 'vendeur',
+            'estCredit', 'montantPaye', 'dateEcheanceCredit', 'paiementsCredit', 'updatedAt'
+          ]))
+        );
+        allow delete: if isValidId(shopId) && isValidId(venteId) && isShopMember(shopId);
+      }
+
+      // Stock Movements (append-only; delete reserved for admins)
+      match /mouvementsStock/{mouvementId} {
+        allow get: if isValidId(shopId) && isValidId(mouvementId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId) && resource.data.shopId == shopId;
+        allow create: if isValidId(shopId) && isValidId(mouvementId) && isValidMouvementStock(incoming(), shopId, mouvementId) && isShopMember(shopId) && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(shopId) && isValidId(mouvementId) && isShopAdmin(shopId);
+      }
+
+      // Operating Expenses
+      match /depenses/{depenseId} {
+        allow get: if isValidId(shopId) && isValidId(depenseId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId) && resource.data.shopId == shopId;
+        allow create: if isValidId(shopId) && isValidId(depenseId) && isValidDepense(incoming(), shopId, depenseId) && isShopMember(shopId) && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(shopId) && isValidId(depenseId) && isShopMember(shopId);
+      }
+
+      // Cash Register Deposits
+      match /apportsCaisse/{apportId} {
+        allow get: if isValidId(shopId) && isValidId(apportId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId) && resource.data.shopId == shopId;
+        allow create: if isValidId(shopId) && isValidId(apportId) && isValidApportCaisse(incoming(), shopId, apportId) && isShopMember(shopId) && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(shopId) && isValidId(apportId) && isShopMember(shopId);
+      }
+
+      // Secondary local POS accounts (strictly Admin-only)
+      match /utilisateurs/{utilisateurId} {
+        allow get: if isShopAdmin(shopId) && isValidId(shopId) && isValidId(utilisateurId);
+        allow list: if isShopAdmin(shopId) && resource.data.shopId == shopId;
+        allow create: if isShopAdmin(shopId) && isValidId(shopId) && isValidId(utilisateurId) && isValidUtilisateur(incoming(), shopId, utilisateurId) && incoming().updatedAt == request.time;
+        allow update: if isValidUtilisateur(incoming(), shopId, utilisateurId) && isShopAdmin(shopId) && isValidId(shopId) && isValidId(utilisateurId) && incoming().shopId == existing().shopId && incoming().id == existing().id && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['nom', 'nomUtilisateur', 'motDePasse', 'role', 'dateCreation', 'updatedAt']);
+        allow delete: if isShopAdmin(shopId) && isValidId(shopId) && isValidId(utilisateurId);
+      }
+    }
+  }
+}

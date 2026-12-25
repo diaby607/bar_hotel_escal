@@ -1,0 +1,314 @@
+{
+  "entities": {
+    "AdminRegistry": {
+      "title": "AdminRegistry",
+      "description": "Registry document marking a Firebase Auth UID as a global administrator.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Verified email address of the administrator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "Shop": {
+      "title": "Shop",
+      "description": "Shared shop workspace metadata and initialization sentinel.",
+      "type": "object",
+      "properties": {
+        "shopId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique identifier of the shop workspace."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the shop."
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Firebase UID of the shop creator/owner."
+        },
+        "seeded": {
+          "type": "boolean",
+          "description": "Whether initial shop data has already been seeded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": ["shopId", "name", "ownerId", "seeded", "createdAt", "updatedAt"]
+    },
+    "AuthorizedEmail": {
+      "title": "AuthorizedEmail",
+      "description": "Verified Google email authorized to access the shared shop in real time.",
+      "type": "object",
+      "properties": {
+        "shopId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "nom": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "comptable", "caissier"]
+        },
+        "addedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["shopId", "email", "nom", "role", "addedBy", "createdAt"]
+    },
+    "ParametresBoutique": {
+      "title": "ParametresBoutique",
+      "description": "Shared shop settings synchronized across devices.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nomBoutique": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "sousTitre": { "type": "string", "maxLength": 160 },
+        "telephone": { "type": "string", "maxLength": 60 },
+        "adresse": { "type": "string", "maxLength": 200 },
+        "nomGerant": { "type": "string", "maxLength": 100 },
+        "roleGerant": { "type": "string", "maxLength": 60 },
+        "devise": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "logoDataUrl": { "type": "string", "maxLength": 400000 },
+        "piedFacture": { "type": "string", "maxLength": 240 },
+        "designFactureA4": {
+          "type": "string",
+          "enum": ["classique_bleu", "moderne_emeraude", "prestige_noir", "minimal_epure"]
+        },
+        "formatImpressionDefaut": {
+          "type": "string",
+          "enum": ["ticket_58", "ticket_80", "a5_compact", "a4_pro"]
+        },
+        "modePdv": { "type": "boolean" },
+        "impressionAutoVente": { "type": "boolean" },
+        "limiteCredit": { "type": "number" },
+        "modeLimiteCredit": { "type": "string", "enum": ["par_client", "globale"] },
+        "theme": { "type": "string", "enum": ["clair", "sombre"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "nomBoutique", "sousTitre", "telephone", "adresse", "nomGerant", "roleGerant", "devise", "updatedAt"]
+    },
+    "AdminSecretConfig": {
+      "title": "AdminSecretConfig",
+      "description": "Administrator-only secret configuration isolated from non-admin staff.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "codeMaitreAdmin": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "codeMaitreAdmin", "updatedAt"]
+    },
+    "Categorie": {
+      "title": "Categorie",
+      "description": "Product category in the shop catalog.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nom": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "id", "nom", "description", "updatedAt"]
+    },
+    "Produit": {
+      "title": "Produit",
+      "description": "Product item with pricing, inventory count, barcode/QR code, and optional compressed image.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reference": { "type": "string", "maxLength": 80 },
+        "codeBarre": { "type": "string", "maxLength": 80 },
+        "codeQr": { "type": "string", "maxLength": 120 },
+        "nom": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 600 },
+        "categorieId": { "type": "string", "maxLength": 128 },
+        "prixAchat": { "type": "number" },
+        "prixVente": { "type": "number" },
+        "stock": { "type": "number" },
+        "seuil": { "type": "number" },
+        "dateAjout": { "type": "string", "maxLength": 40 },
+        "imageDataUrl": { "type": "string", "maxLength": 400000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "id", "reference", "codeBarre", "nom", "description", "categorieId", "prixAchat", "prixVente", "stock", "seuil", "dateAjout", "updatedAt"]
+    },
+    "Vente": {
+      "title": "Vente",
+      "description": "Completed POS sale (cash or credit) with bounded line items and credit repayments.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "numeroFacture": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "date": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "clientNom": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "clientTelephone": { "type": "string", "maxLength": 40 },
+        "modePaiement": { "type": "string", "enum": ["Especes", "Orange Money", "Moov Money", "Carte"] },
+        "lignes": { "type": "array", "description": "Bounded array (1 to 100) of sold line items." },
+        "sousTotalBrut": { "type": "number" },
+        "remise": { "type": "number" },
+        "total": { "type": "number" },
+        "vendeur": { "type": "string", "maxLength": 100 },
+        "estCredit": { "type": "boolean" },
+        "montantPaye": { "type": "number" },
+        "dateEcheanceCredit": { "type": "string", "maxLength": 40 },
+        "paiementsCredit": { "type": "array", "description": "Bounded array (up to 100) of credit repayments." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "id", "numeroFacture", "date", "clientNom", "modePaiement", "lignes", "total", "updatedAt"]
+    },
+    "MouvementStock": {
+      "title": "MouvementStock",
+      "description": "Manual or automated stock entry/exit movement log.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "produitId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "nomProduit": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "type": { "type": "string", "enum": ["entree", "sortie"] },
+        "quantite": { "type": "number" },
+        "motif": { "type": "string", "maxLength": 240 },
+        "date": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "id", "produitId", "nomProduit", "type", "quantite", "motif", "date", "createdAt"]
+    },
+    "Depense": {
+      "title": "Depense",
+      "description": "Operating expense record for the shop.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "libelle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "categorie": { "type": "string", "enum": ["Loyer", "Electricite", "Transport", "Salaires", "Autre"] },
+        "montant": { "type": "number" },
+        "date": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "utilisateur": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "id", "libelle", "categorie", "montant", "date", "createdAt"]
+    },
+    "ApportCaisse": {
+      "title": "ApportCaisse",
+      "description": "Manual cash register deposit / float entry.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "libelle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "montant": { "type": "number" },
+        "date": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "utilisateur": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "id", "libelle", "montant", "date", "createdAt"]
+    },
+    "Utilisateur": {
+      "title": "Utilisateur",
+      "description": "Secondary local POS user account managed strictly by administrators.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nom": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "nomUtilisateur": { "type": "string", "maxLength": 100 },
+        "motDePasse": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["admin", "comptable", "caissier"] },
+        "dateCreation": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "id", "nom", "motDePasse", "role", "dateCreation", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRegistry" },
+      "description": "Global admin UID registry."
+    },
+    "/shops/{shopId}": {
+      "schema": { "$ref": "#/entities/Shop" },
+      "description": "Shared shop workspace root document."
+    },
+    "/shops/{shopId}/authorizedEmails/{emailHash}": {
+      "schema": { "$ref": "#/entities/AuthorizedEmail" },
+      "description": "SHA-256 keyed list of verified Google emails allowed to access the shop."
+    },
+    "/shops/{shopId}/meta/{metaId}": {
+      "schema": { "$ref": "#/entities/ParametresBoutique" },
+      "description": "Shop settings document (metaId = parametres)."
+    },
+    "/shops/{shopId}/secrets/{secretId}": {
+      "schema": { "$ref": "#/entities/AdminSecretConfig" },
+      "description": "Admin-only secret configuration (secretId = adminConfig)."
+    },
+    "/shops/{shopId}/categories/{categorieId}": {
+      "schema": { "$ref": "#/entities/Categorie" },
+      "description": "Shop product categories."
+    },
+    "/shops/{shopId}/produits/{produitId}": {
+      "schema": { "$ref": "#/entities/Produit" },
+      "description": "Shop products catalog with live stock counts."
+    },
+    "/shops/{shopId}/ventes/{venteId}": {
+      "schema": { "$ref": "#/entities/Vente" },
+      "description": "POS sales and credit invoices."
+    },
+    "/shops/{shopId}/mouvementsStock/{mouvementId}": {
+      "schema": { "$ref": "#/entities/MouvementStock" },
+      "description": "Stock entry and exit movements."
+    },
+    "/shops/{shopId}/depenses/{depenseId}": {
+      "schema": { "$ref": "#/entities/Depense" },
+      "description": "Shop operating expenses."
+    },
+    "/shops/{shopId}/apportsCaisse/{apportId}": {
+      "schema": { "$ref": "#/entities/ApportCaisse" },
+      "description": "Cash register deposits."
+    },
+    "/shops/{shopId}/utilisateurs/{utilisateurId}": {
+      "schema": { "$ref": "#/entities/Utilisateur" },
+      "description": "Admin-only secondary local POS accounts."
+    }
+  }
+}

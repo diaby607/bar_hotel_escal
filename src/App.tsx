@@ -1,4 +1,6 @@
+import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { auth, googleProvider } from './firebase';
 import Header from './components/Header';
 import MobileBottomNav from './components/MobileBottomNav';
 import Sidebar from './components/Sidebar';
@@ -30,6 +32,38 @@ import {
   verifierRestaurationLocale,
 } from './services/database';
 import { verifierDepenseAutorisee } from './services/depenses';
+import {
+  EmailAutorise,
+  abonnerBoutiqueTempsReel,
+  boutiqueCloudExiste,
+  fsAjouterApportCaisse,
+  fsAjouterCategorie,
+  fsAjouterDepense,
+  fsAjouterEmailAutorise,
+  fsAjouterProduit,
+  fsAjouterUtilisateur,
+  fsChangerTheme,
+  fsEnregistrerMouvementStock,
+  fsEnregistrerMouvementsStockLot,
+  fsEnregistrerPaiementCredit,
+  fsModifierCategorie,
+  fsModifierEcheanceCredit,
+  fsModifierProduit,
+  fsModifierUtilisateur,
+  fsSauvegarderParametres,
+  fsSupprimerApportCaisse,
+  fsSupprimerCategorie,
+  fsSupprimerChiffreAffaires,
+  fsSupprimerDepense,
+  fsSupprimerEmailAutorise,
+  fsSupprimerProduit,
+  fsSupprimerUtilisateur,
+  fsSupprimerVente,
+  fsValiderVente,
+  initialiserBoutiqueCloud,
+  pousserBaseVersCloud,
+  verifierAccesBoutique,
+} from './services/firestoreSync';
 import { prechargerLogoPdf } from './services/logoPdf';
 import { genererCodeQr, obtenirCodeQrProduit } from './services/qrCode';
 import {
@@ -42,6 +76,7 @@ import {
   PaiementCredit,
   ParametresBoutique,
   Produit,
+  RoleAssignable,
   SessionUtilisateur,
   ThemeApparence,
   Utilisateur,
@@ -59,6 +94,13 @@ export default function App() {
     return s ? getPageDefautRole(s.role) : 'produits';
   });
   const [menuMobileOuvert, setMenuMobileOuvert] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [authInitialise, setAuthInitialise] = useState(false);
+  const [cloudActif, setCloudActif] = useState(false);
+  const [cloudEstAdmin, setCloudEstAdmin] = useState(false);
+  const [googleEnCours, setGoogleEnCours] = useState(false);
+  const [googleErreur, setGoogleErreur] = useState('');
+  const [emailsAutorises, setEmailsAutorises] = useState<EmailAutorise[]>([]);
   const [menuDesktopMasque, setMenuDesktopMasque] = useState<boolean>(() => {
     try {
       return localStorage.getItem('flash_shop_sidebar_masquee') === '1';
@@ -121,6 +163,164 @@ export default function App() {
     sauvegarderSession(session);
   }, [session]);
 
+  const cloudActifRef = useRef(cloudActif);
+  cloudActifRef.current = cloudActif;
+  const cloudEstAdminRef = useRef(cloudEstAdmin);
+  cloudEstAdminRef.current = cloudEstAdmin;
+  const codeMaitreCloudRef = useRef<string | undefined>(undefined);
+
+  const executerCloud = (promesse: Promise<void>, messageEchec: string) => {
+    void promesse.catch((err) => {
+      console.error(messageEchec, err);
+      toast.erreur('Erreur cloud', messageEchec);
+    });
+  };
+
+  // Authentification Google & synchronisation temps réel Firestore (sans bouton synchroniser)
+  useEffect(() => {
+    let annule = false;
+    let desabonnerTempsReel: (() => void) | null = null;
+
+    const arreterEcoute = () => {
+      if (desabonnerTempsReel) {
+        desabonnerTempsReel();
+        desabonnerTempsReel = null;
+      }
+    };
+
+    const unsubAuth = onAuthStateChanged(auth, (user) => {
+      arreterEcoute();
+      setFirebaseUser(user);
+
+      if (!user) {
+        setCloudActif(false);
+        setCloudEstAdmin(false);
+        setEmailsAutorises([]);
+        setAuthInitialise(true);
+        return;
+      }
+
+      void (async () => {
+        try {
+          const acces = await verifierAccesBoutique(user);
+          if (annule) return;
+
+          if (!acces.autorise) {
+            const msg =
+              "Ce compte Google n'est pas encore autorisé. Demandez à l'administrateur de l'ajouter dans Utilisateurs & rôles.";
+            setCloudActif(false);
+            setCloudEstAdmin(false);
+            setEmailsAutorises([]);
+            setGoogleErreur(msg);
+            toast.erreur('Accès refusé', msg);
+            await signOut(auth);
+            return;
+          }
+
+          setGoogleErreur('');
+          setCloudEstAdmin(acces.isShopAdmin);
+
+          // Initialise automatiquement la boutique cloud une seule fois si vide (admin uniquement)
+          if (acces.isShopAdmin) {
+            const existe = await boutiqueCloudExiste();
+            if (!existe && !annule) {
+              await initialiserBoutiqueCloud(user, donneesRef.current);
+            }
+          }
+
+          if (annule) return;
+
+          // Connecte automatiquement la session applicative si aucune session locale n'est active
+          setSession((prev) => {
+            if (prev) return prev;
+            const nouvelle: SessionUtilisateur = {
+              id: user.uid,
+              nom: acces.nom,
+              nomUtilisateur: user.email?.split('@')[0] || acces.nom,
+              role: acces.role,
+            };
+            setPageActive(getPageDefautRole(nouvelle.role));
+            return nouvelle;
+          });
+
+          setCloudActif(true);
+
+          // Abonnement temps réel à toutes les collections partagées
+          desabonnerTempsReel = abonnerBoutiqueTempsReel(acces.isShopAdmin, {
+            onCategories: (categories) => {
+              setDonnees((prev) => ({ ...prev, categories }));
+            },
+            onProduits: (produits) => {
+              setDonnees((prev) => ({ ...prev, produits }));
+            },
+            onVentes: (ventes) => {
+              setDonnees((prev) => ({ ...prev, ventes }));
+            },
+            onMouvements: (mouvementsStock) => {
+              setDonnees((prev) => ({ ...prev, mouvementsStock }));
+            },
+            onDepenses: (depenses) => {
+              setDonnees((prev) => ({ ...prev, depenses }));
+            },
+            onApports: (apportsCaisse) => {
+              setDonnees((prev) => ({ ...prev, apportsCaisse }));
+            },
+            onParametres: (parametres) => {
+              setDonnees((prev) => ({
+                ...prev,
+                parametres: {
+                  ...prev.parametres,
+                  ...parametres,
+                  codeMaitreAdmin: codeMaitreCloudRef.current ?? prev.parametres.codeMaitreAdmin,
+                },
+              }));
+            },
+            onCodeMaitre: (code) => {
+              codeMaitreCloudRef.current = code;
+              if (code !== undefined) {
+                setDonnees((prev) => ({
+                  ...prev,
+                  parametres: {
+                    ...prev.parametres,
+                    codeMaitreAdmin: code,
+                  },
+                }));
+              }
+            },
+            onUtilisateurs: (utilisateurs) => {
+              setDonnees((prev) => ({ ...prev, utilisateurs }));
+            },
+            onEmailsAutorises: (liste) => {
+              setEmailsAutorises(liste);
+            },
+            onSyncError: (message) => {
+              setGoogleErreur(message);
+              toast.erreur('Synchronisation cloud', message);
+            },
+          });
+          setAuthInitialise(true);
+        } catch (err) {
+          console.error('Erreur initialisation sync temps réel:', err);
+          if (!annule) {
+            const msg =
+              err instanceof Error
+                ? `Erreur de synchronisation : ${err.message}`
+                : "Impossible d'activer la synchronisation temps réel.";
+            setGoogleErreur(msg);
+            setAuthInitialise(true);
+            toast.erreur('Synchronisation cloud', msg);
+          }
+        }
+      })();
+    });
+
+    return () => {
+      annule = true;
+      arreterEcoute();
+      unsubAuth();
+    };
+  }, []);
+
   // Précharge le logo (par défaut ou personnalisé) pour l'impression et les PDF
   useEffect(() => {
     void prechargerLogoPdf(donnees.parametres.logoDataUrl);
@@ -174,9 +374,36 @@ export default function App() {
     return true;
   };
 
+  const gererConnexionGoogle = async () => {
+    setGoogleEnCours(true);
+    setGoogleErreur('');
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      const code = (err as { code?: string })?.code ?? '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setGoogleErreur('');
+      } else if (code === 'auth/unauthorized-domain') {
+        const msg =
+          "Ce domaine n'est pas encore autorisé dans Firebase Auth (Authentication > Authorized domains).";
+        setGoogleErreur(msg);
+        toast.erreur('Domaine non autorisé', msg);
+      } else {
+        const msg = 'La connexion Google a échoué. Réessayez.';
+        setGoogleErreur(msg);
+        toast.erreur('Connexion Google', msg);
+      }
+    } finally {
+      setGoogleEnCours(false);
+    }
+  };
+
   const gererDeconnexion = () => {
     setSession(null);
     setMenuMobileOuvert(false);
+    if (auth.currentUser) {
+      void signOut(auth);
+    }
   };
 
   const changerPage = (page: PageId) => {
@@ -189,32 +416,34 @@ export default function App() {
 
   // --- Opérations CRUD Produits ---
   const ajouterProduit = (produit: Produit) => {
-    setDonnees((prev) => {
-      const codesExistants = prev.produits.map((p) => obtenirCodeQrProduit(p));
-      const codeQr =
-        produit.codeQr?.trim() || genererCodeQr(produit.reference || produit.id, codesExistants);
-      return {
-        ...prev,
-        produits: [{ ...produit, codeQr }, ...prev.produits],
-      };
-    });
+    const codesExistants = donneesRef.current.produits.map((p) => obtenirCodeQrProduit(p));
+    const codeQr =
+      produit.codeQr?.trim() || genererCodeQr(produit.reference || produit.id, codesExistants);
+    const produitFinal: Produit = { ...produit, codeQr };
+    setDonnees((prev) => ({
+      ...prev,
+      produits: [produitFinal, ...prev.produits],
+    }));
+    if (cloudActifRef.current) {
+      executerCloud(fsAjouterProduit(produitFinal), "Impossible d'ajouter le produit en ligne.");
+    }
   };
 
   const modifierProduit = (produitModifie: Produit) => {
-    setDonnees((prev) => {
-      const codesExistants = prev.produits
-        .filter((p) => p.id !== produitModifie.id)
-        .map((p) => obtenirCodeQrProduit(p));
-      const codeQr =
-        produitModifie.codeQr?.trim() ||
-        genererCodeQr(produitModifie.reference || produitModifie.id, codesExistants);
-      return {
-        ...prev,
-        produits: prev.produits.map((p) =>
-          p.id === produitModifie.id ? { ...produitModifie, codeQr } : p
-        ),
-      };
-    });
+    const codesExistants = donneesRef.current.produits
+      .filter((p) => p.id !== produitModifie.id)
+      .map((p) => obtenirCodeQrProduit(p));
+    const codeQr =
+      produitModifie.codeQr?.trim() ||
+      genererCodeQr(produitModifie.reference || produitModifie.id, codesExistants);
+    const produitFinal: Produit = { ...produitModifie, codeQr };
+    setDonnees((prev) => ({
+      ...prev,
+      produits: prev.produits.map((p) => (p.id === produitFinal.id ? produitFinal : p)),
+    }));
+    if (cloudActifRef.current) {
+      executerCloud(fsModifierProduit(produitFinal), 'Impossible de modifier le produit en ligne.');
+    }
   };
 
   const supprimerProduit = (id: string) => {
@@ -223,6 +452,9 @@ export default function App() {
       ...prev,
       produits: prev.produits.filter((p) => p.id !== id),
     }));
+    if (cloudActifRef.current) {
+      executerCloud(fsSupprimerProduit(id), 'Impossible de supprimer le produit en ligne.');
+    }
     toast.succes(
       'Produit supprimé',
       cible ? `${cible.nom} a été retiré du catalogue.` : 'Produit supprimé.'
@@ -235,6 +467,9 @@ export default function App() {
       ...prev,
       categories: [...prev.categories, categorie],
     }));
+    if (cloudActifRef.current) {
+      executerCloud(fsAjouterCategorie(categorie), "Impossible d'ajouter la catégorie en ligne.");
+    }
   };
 
   const modifierCategorie = (categorieModifiee: Categorie) => {
@@ -244,6 +479,12 @@ export default function App() {
         c.id === categorieModifiee.id ? categorieModifiee : c
       ),
     }));
+    if (cloudActifRef.current) {
+      executerCloud(
+        fsModifierCategorie(categorieModifiee),
+        'Impossible de modifier la catégorie en ligne.'
+      );
+    }
   };
 
   const supprimerCategorie = (id: string) => {
@@ -252,6 +493,9 @@ export default function App() {
       ...prev,
       categories: prev.categories.filter((c) => c.id !== id),
     }));
+    if (cloudActifRef.current) {
+      executerCloud(fsSupprimerCategorie(id), 'Impossible de supprimer la catégorie en ligne.');
+    }
     toast.succes(
       'Catégorie supprimée',
       cible ? `"${cible.nom}" a été supprimée.` : 'Catégorie supprimée.'
@@ -284,10 +528,26 @@ export default function App() {
         ventes: [vente, ...prev.ventes],
       };
     });
+    if (cloudActifRef.current) {
+      executerCloud(fsValiderVente(vente), "Impossible d'enregistrer la vente en ligne.");
+    }
   };
 
   const supprimerVente = (id: string) => {
     const cible = donnees.ventes.find((v) => v.id === id);
+    const maintenant = new Date().toISOString();
+    const mouvementsRetour: MouvementStock[] = cible
+      ? cible.lignes.map((ligne) => ({
+          id: genererId('mvt'),
+          produitId: ligne.produitId,
+          nomProduit: ligne.nomProduit,
+          type: 'entree',
+          quantite: ligne.quantite,
+          motif: `Annulation facture ${cible.numeroFacture}`,
+          date: maintenant,
+        }))
+      : [];
+
     setDonnees((prev) => {
       const venteASupprimer = prev.ventes.find((v) => v.id === id);
       if (!venteASupprimer) return prev;
@@ -305,17 +565,6 @@ export default function App() {
         return qte ? { ...p, stock: p.stock + qte } : p;
       });
 
-      const maintenant = new Date().toISOString();
-      const mouvementsRetour: MouvementStock[] = venteASupprimer.lignes.map((ligne) => ({
-        id: genererId('mvt'),
-        produitId: ligne.produitId,
-        nomProduit: ligne.nomProduit,
-        type: 'entree',
-        quantite: ligne.quantite,
-        motif: `Annulation facture ${venteASupprimer.numeroFacture}`,
-        date: maintenant,
-      }));
-
       return {
         ...prev,
         produits: produitsRestaures,
@@ -323,6 +572,12 @@ export default function App() {
         mouvementsStock: [...mouvementsRetour, ...prev.mouvementsStock],
       };
     });
+    if (cloudActifRef.current) {
+      executerCloud(
+        fsSupprimerVente(id, mouvementsRetour),
+        "Impossible d'annuler la facture en ligne."
+      );
+    }
     toast.succes(
       'Facture annulée',
       cible
@@ -336,6 +591,12 @@ export default function App() {
       ...prev,
       ventes: [],
     }));
+    if (cloudActifRef.current) {
+      executerCloud(
+        fsSupprimerChiffreAffaires(),
+        "Impossible de réinitialiser le chiffre d'affaires en ligne."
+      );
+    }
     toast.succes("Chiffre d'affaires réinitialisé", 'Toutes les factures ont été supprimées.');
   };
 
@@ -353,6 +614,12 @@ export default function App() {
         };
       }),
     }));
+    if (cloudActifRef.current) {
+      executerCloud(
+        fsEnregistrerPaiementCredit(venteId, paiement),
+        "Impossible d'enregistrer le paiement en ligne."
+      );
+    }
   };
 
   const modifierEcheanceCredit = (venteId: string, nouvelleDate?: string) => {
@@ -367,6 +634,12 @@ export default function App() {
           : v
       ),
     }));
+    if (cloudActifRef.current) {
+      executerCloud(
+        fsModifierEcheanceCredit(venteId, nouvelleDate),
+        "Impossible de modifier l'échéance en ligne."
+      );
+    }
   };
 
   // --- Mouvement de stock manuel (entrée ou sortie) ---
@@ -387,6 +660,12 @@ export default function App() {
         mouvementsStock: [mouvement, ...prev.mouvementsStock],
       };
     });
+    if (cloudActifRef.current) {
+      executerCloud(
+        fsEnregistrerMouvementStock(mouvement),
+        "Impossible d'enregistrer le mouvement de stock en ligne."
+      );
+    }
     toast.succes(
       mouvement.type === 'entree' ? 'Entrée de stock enregistrée' : 'Sortie de stock enregistrée',
       `${mouvement.nomProduit} (${mouvement.type === 'entree' ? '+' : '-'}${mouvement.quantite}).`
@@ -412,6 +691,12 @@ export default function App() {
         mouvementsStock: [...mouvements, ...prev.mouvementsStock],
       };
     });
+    if (cloudActifRef.current) {
+      executerCloud(
+        fsEnregistrerMouvementsStockLot(mouvements),
+        "Impossible d'enregistrer l'inventaire en ligne."
+      );
+    }
     toast.succes(
       'Inventaire appliqué',
       `${mouvements.length} ajustement(s) de stock enregistré(s).`
@@ -444,6 +729,9 @@ export default function App() {
         depenses: [depense, ...prev.depenses],
       };
     });
+    if (cloudActifRef.current) {
+      executerCloud(fsAjouterDepense(depense), "Impossible d'ajouter la dépense en ligne.");
+    }
   };
 
   const supprimerDepense = (id: string) => {
@@ -452,6 +740,9 @@ export default function App() {
       ...prev,
       depenses: prev.depenses.filter((d) => d.id !== id),
     }));
+    if (cloudActifRef.current) {
+      executerCloud(fsSupprimerDepense(id), 'Impossible de supprimer la dépense en ligne.');
+    }
     toast.succes('Dépense supprimée', cible ? `"${cible.libelle}" supprimée.` : undefined);
   };
 
@@ -460,6 +751,9 @@ export default function App() {
       ...prev,
       apportsCaisse: [apport, ...(prev.apportsCaisse ?? [])],
     }));
+    if (cloudActifRef.current) {
+      executerCloud(fsAjouterApportCaisse(apport), "Impossible d'ajouter l'apport en ligne.");
+    }
   };
 
   const supprimerApportCaisse = (id: string) => {
@@ -468,11 +762,20 @@ export default function App() {
       ...prev,
       apportsCaisse: (prev.apportsCaisse ?? []).filter((a) => a.id !== id),
     }));
+    if (cloudActifRef.current) {
+      executerCloud(fsSupprimerApportCaisse(id), "Impossible de supprimer l'apport en ligne.");
+    }
     toast.succes('Apport supprimé', cible ? `"${cible.libelle}" supprimé.` : undefined);
   };
 
   const restaurerBase = (nouvelleBase: BaseDonnees) => {
     setDonnees(nouvelleBase);
+    if (cloudActifRef.current && cloudEstAdminRef.current) {
+      executerCloud(
+        pousserBaseVersCloud(nouvelleBase, auth.currentUser),
+        'Impossible de restaurer la base sur le cloud.'
+      );
+    }
   };
 
   // --- Utilisateurs & Paramètres ---
@@ -481,6 +784,12 @@ export default function App() {
       ...prev,
       utilisateurs: [...prev.utilisateurs, utilisateur],
     }));
+    if (cloudActifRef.current && cloudEstAdminRef.current) {
+      executerCloud(
+        fsAjouterUtilisateur(utilisateur),
+        "Impossible d'ajouter l'utilisateur en ligne."
+      );
+    }
   };
 
   const modifierUtilisateur = (utilisateurModifie: Utilisateur) => {
@@ -490,6 +799,12 @@ export default function App() {
         u.id === utilisateurModifie.id ? utilisateurModifie : u
       ),
     }));
+    if (cloudActifRef.current && cloudEstAdminRef.current) {
+      executerCloud(
+        fsModifierUtilisateur(utilisateurModifie),
+        "Impossible de modifier l'utilisateur en ligne."
+      );
+    }
     setSession((prev) =>
       prev && prev.id === utilisateurModifie.id
         ? {
@@ -508,6 +823,12 @@ export default function App() {
       ...prev,
       utilisateurs: prev.utilisateurs.filter((u) => u.id !== id),
     }));
+    if (cloudActifRef.current && cloudEstAdminRef.current) {
+      executerCloud(
+        fsSupprimerUtilisateur(id),
+        "Impossible de supprimer l'utilisateur en ligne."
+      );
+    }
     toast.succes(
       'Utilisateur supprimé',
       cible ? `Compte "@${cible.nomUtilisateur || cible.nom}" supprimé.` : undefined
@@ -519,6 +840,12 @@ export default function App() {
       ...prev,
       parametres,
     }));
+    if (cloudActifRef.current && cloudEstAdminRef.current) {
+      executerCloud(
+        fsSauvegarderParametres(parametres, cloudEstAdminRef.current),
+        'Impossible de sauvegarder les paramètres en ligne.'
+      );
+    }
   };
 
   const changerTheme = (nouveauTheme: ThemeApparence) => {
@@ -532,11 +859,31 @@ export default function App() {
         theme: nouveauTheme,
       },
     }));
+    if (cloudActifRef.current) {
+      void fsChangerTheme(nouveauTheme);
+    }
+  };
+
+  const ajouterEmailAutorise = async (email: string, nom: string, role: RoleAssignable) => {
+    if (!firebaseUser) return;
+    await fsAjouterEmailAutorise(email, nom, role, firebaseUser.uid);
+  };
+
+  const supprimerEmailAutorise = async (emailHash: string) => {
+    await fsSupprimerEmailAutorise(emailHash);
   };
 
   // Écran de connexion si aucune session n'est active
   if (!session) {
-    return <ConnexionPage parametres={donnees.parametres} onConnexion={gererConnexion} />;
+    return (
+      <ConnexionPage
+        parametres={donnees.parametres}
+        onConnexion={gererConnexion}
+        onConnexionGoogle={gererConnexionGoogle}
+        googleEnCours={googleEnCours}
+        googleErreur={googleErreur}
+      />
+    );
   }
 
   const pageCourante = peutAccederPage(session.role, pageActive)
@@ -571,6 +918,28 @@ export default function App() {
         />
 
         <main className="flex-1 p-3 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] sm:p-6 lg:pb-6">
+          {authInitialise && !cloudActif && (
+            <div className="no-print mb-3 flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="font-semibold">
+                  Synchronisation multi-appareils inactive sur cet appareil
+                </p>
+                <p className="text-[11px] opacity-90">
+                  {googleErreur ||
+                    'Connectez votre compte Google une seule fois pour voir les mêmes données en temps réel sur tous vos appareils.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={googleEnCours}
+                onClick={() => void gererConnexionGoogle()}
+                className="inline-flex h-8 shrink-0 items-center justify-center rounded-lg bg-[#0A3072] px-3 text-xs font-semibold text-white hover:bg-blue-900 disabled:opacity-60"
+              >
+                {googleEnCours ? 'Connexion...' : 'Connecter Google'}
+              </button>
+            </div>
+          )}
+
           {pageCourante === 'dashboard' && (
             <DashboardPage
               donnees={donnees}
@@ -681,6 +1050,10 @@ export default function App() {
               onModifierUtilisateur={modifierUtilisateur}
               onSupprimerUtilisateur={supprimerUtilisateur}
               onRetourParametres={() => changerPage('parametres')}
+              cloudActif={cloudActif && cloudEstAdmin}
+              emailsAutorises={emailsAutorises}
+              onAjouterEmailAutorise={ajouterEmailAutorise}
+              onSupprimerEmailAutorise={supprimerEmailAutorise}
             />
           )}
 
@@ -690,6 +1063,11 @@ export default function App() {
               onSauvegarderParametres={sauvegarderParametres}
               onRestaurerBase={restaurerBase}
               onAllerUtilisateurs={() => changerPage('utilisateurs')}
+              cloudActif={cloudActif}
+              cloudEmail={firebaseUser?.email ?? null}
+              cloudEstAdmin={cloudEstAdmin}
+              onConnexionGoogle={gererConnexionGoogle}
+              onPousserLocalVersCloud={() => pousserBaseVersCloud(donneesRef.current, firebaseUser)}
             />
           )}
         </main>

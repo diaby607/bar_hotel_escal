@@ -2,6 +2,7 @@ import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ChevronRight,
+  Cloud,
   Download,
   FileSpreadsheet,
   FileText,
@@ -13,6 +14,7 @@ import {
   Save,
   ShieldCheck,
   Sun,
+  Upload,
   Users,
   X,
 } from 'lucide-react';
@@ -35,18 +37,29 @@ interface ParametresPageProps {
   onSauvegarderParametres: (parametres: ParametresBoutique) => void;
   onRestaurerBase?: (base: BaseDonnees) => void;
   onAllerUtilisateurs: () => void;
+  cloudActif?: boolean;
+  cloudEmail?: string | null;
+  cloudEstAdmin?: boolean;
+  onConnexionGoogle?: () => Promise<void>;
+  onPousserLocalVersCloud?: () => Promise<void>;
 }
 
 export default function ParametresPage({
   donnees,
   onSauvegarderParametres,
   onAllerUtilisateurs,
+  cloudActif = false,
+  cloudEmail = null,
+  cloudEstAdmin = false,
+  onConnexionGoogle,
+  onPousserLocalVersCloud,
 }: ParametresPageProps) {
   const [form, setForm] = useState<ParametresBoutique>(donnees.parametres);
   const [messageSucces, setMessageSucces] = useState('');
   const [messageErreur, setMessageErreur] = useState('');
   const inputLogoRef = useRef<HTMLInputElement>(null);
   const [exportEnCours, setExportEnCours] = useState<'excel' | 'word' | null>(null);
+  const [pushCloudEnCours, setPushCloudEnCours] = useState(false);
   const [ticketTestOuvert, setTicketTestOuvert] = useState(false);
   const [formatTest, setFormatTest] = useState<FormatImpressionFacture>(
     donnees.parametres.formatImpressionDefaut ?? 'ticket_80'
@@ -218,6 +231,61 @@ export default function ParametresPage({
           {messageErreur}
         </div>
       )}
+
+      {/* Synchronisation multi-appareils temps réel */}
+      <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0A3072] dark:bg-blue-950/60 dark:text-blue-400">
+              <Cloud className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
+                Synchronisation temps réel multi-appareils
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {cloudActif
+                  ? `Active en direct${cloudEmail ? ` (${cloudEmail})` : ''}. Chaque ajout, modification ou suppression se reflète automatiquement sur tous les appareils.`
+                  : 'Connectez votre compte Google pour partager automatiquement les données en temps réel entre tous vos appareils.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+            {!cloudActif && onConnexionGoogle && (
+              <button
+                type="button"
+                onClick={() => void onConnexionGoogle()}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A3072] px-3.5 text-xs font-semibold text-white hover:bg-blue-900 sm:text-sm"
+              >
+                <Cloud className="h-4 w-4 shrink-0" />
+                Connecter Google
+              </button>
+            )}
+            {cloudActif && cloudEstAdmin && onPousserLocalVersCloud && (
+              <button
+                type="button"
+                disabled={pushCloudEnCours}
+                onClick={async () => {
+                  setPushCloudEnCours(true);
+                  try {
+                    await onPousserLocalVersCloud();
+                    afficherSucces('Données locales envoyées vers le cloud.');
+                  } catch {
+                    afficherErreur("Impossible d'envoyer les données vers le cloud.");
+                  } finally {
+                    setPushCloudEnCours(false);
+                  }
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                <Upload className="h-4 w-4 shrink-0" />
+                {pushCloudEnCours ? 'Envoi...' : 'Importer base locale'}
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
 
       {/* Apparence & Thème sombre */}
       <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">

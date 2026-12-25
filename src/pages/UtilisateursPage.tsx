@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import { LIBELLES_ROLE, validerUtilisateurForm } from '../services/auth';
+import { EmailAutorise } from '../services/firestoreSync';
 import { RoleAssignable, Utilisateur } from '../types';
 import { genererId } from '../utils/format';
 
@@ -24,6 +25,10 @@ interface UtilisateursPageProps {
   onModifierUtilisateur: (utilisateur: Utilisateur) => void;
   onSupprimerUtilisateur: (id: string) => void;
   onRetourParametres: () => void;
+  cloudActif?: boolean;
+  emailsAutorises?: EmailAutorise[];
+  onAjouterEmailAutorise?: (email: string, nom: string, role: RoleAssignable) => Promise<void>;
+  onSupprimerEmailAutorise?: (emailHash: string) => Promise<void>;
 }
 
 export default function UtilisateursPage({
@@ -34,6 +39,10 @@ export default function UtilisateursPage({
   onModifierUtilisateur,
   onSupprimerUtilisateur,
   onRetourParametres,
+  cloudActif = false,
+  emailsAutorises = [],
+  onAjouterEmailAutorise,
+  onSupprimerEmailAutorise,
 }: UtilisateursPageProps) {
   const toast = useToast();
   const [nomUtilisateurUser, setNomUtilisateurUser] = useState('');
@@ -44,6 +53,10 @@ export default function UtilisateursPage({
   const [userEnEdition, setUserEnEdition] = useState<Utilisateur | null>(null);
   const [erreurUser, setErreurUser] = useState('');
   const [messageSucces, setMessageSucces] = useState('');
+  const [nouvelEmail, setNouvelEmail] = useState('');
+  const [nomEmail, setNomEmail] = useState('');
+  const [roleEmail, setRoleEmail] = useState<RoleAssignable>('caissier');
+  const [ajoutEmailEnCours, setAjoutEmailEnCours] = useState(false);
 
   const afficherSucces = (msg: string) => {
     setErreurUser('');
@@ -434,6 +447,147 @@ export default function UtilisateursPage({
           </>
         )}
       </section>
+
+      {/* Accès Google temps réel multi-appareils */}
+      {cloudActif && onAjouterEmailAutorise && onSupprimerEmailAutorise && (
+        <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+          <div className="mb-3 border-b border-slate-100 pb-2.5 dark:border-slate-800">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
+              Comptes Google autorisés (synchro temps réel)
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Ajoutez l&apos;adresse Google d&apos;un employé pour qu&apos;il voie et modifie les
+              mêmes données en direct depuis son appareil.
+            </p>
+          </div>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const emailPropre = nouvelEmail.trim().toLowerCase();
+              if (!emailPropre || !emailPropre.includes('@')) {
+                setErreurUser('Veuillez saisir une adresse Google valide.');
+                return;
+              }
+              setAjoutEmailEnCours(true);
+              try {
+                await onAjouterEmailAutorise(
+                  emailPropre,
+                  nomEmail.trim() || emailPropre,
+                  roleEmail
+                );
+                setNouvelEmail('');
+                setNomEmail('');
+                setRoleEmail('caissier');
+                afficherSucces(`Accès temps réel accordé à ${emailPropre}.`);
+              } catch {
+                setErreurUser("Impossible d'ajouter ce compte Google.");
+              } finally {
+                setAjoutEmailEnCours(false);
+              }
+            }}
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+          >
+            <div>
+              <label
+                htmlFor="email-autorise"
+                className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Email Google *
+              </label>
+              <input
+                id="email-autorise"
+                type="email"
+                required
+                value={nouvelEmail}
+                onChange={(e) => setNouvelEmail(e.target.value)}
+                placeholder="employe@gmail.com"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="nom-email-autorise"
+                className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Nom affiché
+              </label>
+              <input
+                id="nom-email-autorise"
+                type="text"
+                value={nomEmail}
+                onChange={(e) => setNomEmail(e.target.value)}
+                placeholder="Ex: Moussa"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="role-email-autorise"
+                className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Rôle *
+              </label>
+              <select
+                id="role-email-autorise"
+                value={roleEmail}
+                onChange={(e) => setRoleEmail(e.target.value as RoleAssignable)}
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option value="admin">Administrateur</option>
+                <option value="comptable">Comptable</option>
+                <option value="caissier">Caissier</option>
+              </select>
+            </div>
+
+            <div className="flex items-end">
+              <button
+                type="submit"
+                disabled={ajoutEmailEnCours}
+                className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-[#0A3072] px-3 text-xs font-semibold text-white hover:bg-blue-900 disabled:opacity-60 sm:text-sm"
+              >
+                <Plus className="h-4 w-4 shrink-0" />
+                <span>{ajoutEmailEnCours ? 'Ajout...' : 'Autoriser'}</span>
+              </button>
+            </div>
+          </form>
+
+          {emailsAutorises.length > 0 && (
+            <ul className="mt-4 divide-y divide-slate-100 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
+              {emailsAutorises.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs sm:text-sm"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-slate-900 dark:text-slate-100">
+                      {item.nom}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="truncate">{item.email}</span>
+                      <span>·</span>
+                      <span className="font-semibold text-blue-700 dark:text-blue-400">
+                        {LIBELLES_ROLE[item.role]}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void onSupprimerEmailAutorise(item.id)}
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white hover:bg-red-700"
+                    title="Retirer l'accès"
+                    aria-label={`Retirer l'accès de ${item.email}`}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </div>
   );
 }
