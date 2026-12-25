@@ -411,52 +411,52 @@ export default function ProduitsPage({
   };
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-3">
       {/* Ligne des 4 cartes KPI + Bouton Ajouter */}
-      <div className="no-print grid grid-cols-2 gap-3 xl:grid-cols-5">
-        <div className="flex items-center gap-3 rounded-xl border border-blue-100 bg-white p-3.5 sm:p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white sm:h-11 sm:w-11">
-            <Package className="h-5 w-5" />
+      <div className="no-print grid grid-cols-2 gap-2.5 xl:grid-cols-5">
+        <div className="flex items-center gap-2.5 rounded-xl border border-blue-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
+            <Package className="h-4 w-4" />
           </div>
           <div className="min-w-0">
             <div className="truncate text-xs font-medium text-slate-600 dark:text-slate-400">Total produits</div>
-            <div className="text-xl font-bold text-slate-900 tabular-nums sm:text-2xl dark:text-slate-100">
+            <div className="text-lg font-bold text-slate-900 tabular-nums sm:text-xl dark:text-slate-100">
               {stats.total}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl border border-emerald-100 bg-white p-3.5 sm:p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white sm:h-11 sm:w-11">
-            <Boxes className="h-5 w-5" />
+        <div className="flex items-center gap-2.5 rounded-xl border border-emerald-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
+            <Boxes className="h-4 w-4" />
           </div>
           <div className="min-w-0">
             <div className="truncate text-xs font-medium text-slate-600 dark:text-slate-400">En stock</div>
-            <div className="text-xl font-bold text-emerald-700 tabular-nums sm:text-2xl dark:text-emerald-400">
+            <div className="text-lg font-bold text-emerald-700 tabular-nums sm:text-xl dark:text-emerald-400">
               {stats.enStock}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl border border-amber-100 bg-white p-3.5 sm:p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white sm:h-11 sm:w-11">
-            <AlertTriangle className="h-5 w-5" />
+        <div className="flex items-center gap-2.5 rounded-xl border border-amber-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white">
+            <AlertTriangle className="h-4 w-4" />
           </div>
           <div className="min-w-0">
             <div className="truncate text-xs font-medium text-slate-600 dark:text-slate-400">Stock faible</div>
-            <div className="text-xl font-bold text-amber-600 tabular-nums sm:text-2xl dark:text-amber-400">
+            <div className="text-lg font-bold text-amber-600 tabular-nums sm:text-xl dark:text-amber-400">
               {stats.stockFaible}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl border border-red-100 bg-white p-3.5 sm:p-4 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white sm:h-11 sm:w-11">
-            <XCircle className="h-5 w-5" />
+        <div className="flex items-center gap-2.5 rounded-xl border border-red-100 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white">
+            <XCircle className="h-4 w-4" />
           </div>
           <div className="min-w-0">
             <div className="truncate text-xs font-medium text-slate-600 dark:text-slate-400">Rupture</div>
-            <div className="text-xl font-bold text-red-600 tabular-nums sm:text-2xl dark:text-red-400">
+            <div className="text-lg font-bold text-red-600 tabular-nums sm:text-xl dark:text-red-400">
               {stats.rupture}
             </div>
           </div>
@@ -466,16 +466,16 @@ export default function ProduitsPage({
           <button
             type="button"
             onClick={() => ouvrirAjout()}
-            className="col-span-2 flex h-full min-h-[72px] items-center justify-center gap-2 rounded-xl bg-blue-700 p-3.5 text-sm font-semibold text-white transition-colors hover:bg-blue-800 whitespace-nowrap sm:min-h-[78px] sm:p-4 xl:col-span-1"
+            className="col-span-2 flex h-full min-h-[52px] items-center justify-center gap-1.5 rounded-xl bg-blue-700 p-3 text-sm font-semibold text-white transition-colors hover:bg-blue-800 whitespace-nowrap xl:col-span-1"
           >
-            <Plus className="h-5 w-5 shrink-0" />
+            <Plus className="h-4 w-4 shrink-0" />
             Ajouter un produit
           </button>
         )}
       </div>
 
       {/* Barre de recherche et filtres */}
-      <div className="no-print flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 lg:flex-row lg:items-center dark:border-slate-800 dark:bg-slate-900">
+      <div className="no-print flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-2.5 lg:flex-row lg:items-center dark:border-slate-800 dark:bg-slate-900">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
           <input
@@ -502,21 +502,21 @@ export default function ProduitsPage({
                 }
               }
             }}
-            placeholder="Rechercher ou scanner (nom, réf., code QR, code-barres)..."
-            className="min-h-[44px] w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-11 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
+            placeholder="Rechercher ou scanner..."
+            className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
           />
           <button
             type="button"
             onClick={() => setScannerMode('recherche')}
             title="Scanner un code QR pour rechercher"
             aria-label="Scanner un code QR pour rechercher"
-            className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-200/80 hover:text-[#0A3072] dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-blue-300"
+            className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 hover:bg-slate-200/80 hover:text-[#0A3072] dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-blue-300"
           >
             <ScanLine className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <select
             value={filtreCategorie}
             onChange={(e) => {
@@ -524,7 +524,7 @@ export default function ProduitsPage({
               setPageActuelle(1);
             }}
             aria-label="Filtrer par catégorie"
-            className="min-h-[44px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-blue-600 focus:outline-none sm:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             <option value="toutes">Toutes catégories</option>
             {categories.map((cat) => (
@@ -541,23 +541,23 @@ export default function ProduitsPage({
               setPageActuelle(1);
             }}
             aria-label="Filtrer par statut"
-            className="min-h-[44px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-blue-600 focus:outline-none sm:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             <option value="tous">Tous statuts</option>
             <option value="en_stock">En stock</option>
             <option value="stock_faible">Stock faible</option>
-            <option value="rupture">Rupture de stock</option>
+            <option value="rupture">Rupture</option>
           </select>
 
           {!lectureSeule && (
             <button
               type="button"
               onClick={() => setScannerMode('ajoutRapide')}
-              className="col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-[#0A3072] transition-colors hover:bg-blue-100 sm:col-span-1 sm:text-sm dark:border-blue-800/70 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-900/50"
+              className="col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-[#0A3072] transition-colors hover:bg-blue-100 sm:col-span-1 dark:border-blue-800/70 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-900/50"
               title="Scanner un code-barres pour ajouter rapidement un produit"
             >
-              <ScanLine className="h-4 w-4 shrink-0" />
-              <span className="whitespace-nowrap">Ajouter par code-barres</span>
+              <ScanLine className="h-3.5 w-3.5 shrink-0" />
+              <span className="whitespace-nowrap">Scan code-barres</span>
             </button>
           )}
 
@@ -565,10 +565,10 @@ export default function ProduitsPage({
             <button
               type="button"
               onClick={() => setPlancheOuverte(true)}
-              className="col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:col-span-1 sm:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:col-span-1 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               title="Configurer et imprimer une planche d'étiquettes QR / Code-barres"
             >
-              <QrCode className="h-4 w-4 shrink-0 text-[#0A3072] dark:text-blue-400" />
+              <QrCode className="h-3.5 w-3.5 shrink-0 text-[#0A3072] dark:text-blue-400" />
               <span className="whitespace-nowrap">Étiquettes QR</span>
             </button>
           )}
@@ -647,21 +647,18 @@ export default function ProduitsPage({
       )}
 
       {/* Vue mobile en cartes (< md) */}
-      <div className="no-print space-y-3 md:hidden">
+      <div className="no-print space-y-2.5 md:hidden">
         {produitsPage.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
+          <div className="rounded-xl border border-slate-200 bg-white p-6 text-center dark:border-slate-800 dark:bg-slate-900">
             <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Aucun produit trouvé.</p>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Modifiez vos filtres ou ajoutez un nouveau produit en boutique.
-            </p>
             {!lectureSeule && recherche.trim() && (
               <button
                 type="button"
                 onClick={() => ouvrirAjout(recherche.trim())}
-                className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A3072] px-3.5 text-xs font-semibold text-white hover:bg-blue-900 dark:bg-blue-700 dark:hover:bg-blue-600"
+                className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#0A3072] px-3 text-xs font-semibold text-white hover:bg-blue-900 dark:bg-blue-700 dark:hover:bg-blue-600"
               >
-                <Plus className="h-4 w-4" />
-                Créer avec le code « {recherche.trim()} »
+                <Plus className="h-3.5 w-3.5" />
+                Créer avec « {recherche.trim()} »
               </button>
             )}
           </div>
@@ -671,9 +668,9 @@ export default function ProduitsPage({
             return (
               <div
                 key={produit.id}
-                className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+                className="rounded-xl border border-slate-200 bg-white p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900"
               >
-                <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-start gap-2.5">
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
                       {produit.imageDataUrl ? (
@@ -778,33 +775,30 @@ export default function ProduitsPage({
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="bg-[#0D357A] text-xs font-semibold text-white dark:bg-slate-800 dark:text-slate-100">
-                <th className="px-4 py-3.5 whitespace-nowrap">Référence</th>
-                <th className="px-4 py-3.5">Nom du produit</th>
-                <th className="px-4 py-3.5 whitespace-nowrap">Catégorie</th>
-                <th className="px-4 py-3.5 text-right whitespace-nowrap">Prix d&apos;achat</th>
-                <th className="px-4 py-3.5 text-right whitespace-nowrap">Prix de vente</th>
-                <th className="px-4 py-3.5 text-right whitespace-nowrap">Stock</th>
-                <th className="px-4 py-3.5 text-right whitespace-nowrap">Seuil</th>
-                <th className="px-4 py-3.5 whitespace-nowrap">Statut</th>
-                <th className="px-4 py-3.5 text-center whitespace-nowrap">Actions</th>
+                <th className="px-3 py-2 whitespace-nowrap">Référence</th>
+                <th className="px-3 py-2">Produit</th>
+                <th className="px-3 py-2 whitespace-nowrap">Catégorie</th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">Achat</th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">Vente</th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">Stock</th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">Seuil</th>
+                <th className="px-3 py-2 whitespace-nowrap">Statut</th>
+                <th className="px-3 py-2 text-center whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {produitsPage.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-12 text-center">
+                  <td colSpan={9} className="px-4 py-8 text-center">
                     <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Aucun produit trouvé.</p>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      Modifiez vos filtres ou ajoutez un nouveau produit en boutique.
-                    </p>
                     {!lectureSeule && recherche.trim() && (
                       <button
                         type="button"
                         onClick={() => ouvrirAjout(recherche.trim())}
-                        className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0A3072] px-3.5 text-xs font-semibold text-white hover:bg-blue-900 dark:bg-blue-700 dark:hover:bg-blue-600"
+                        className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#0A3072] px-3 text-xs font-semibold text-white hover:bg-blue-900 dark:bg-blue-700 dark:hover:bg-blue-600"
                       >
-                        <Plus className="h-4 w-4" />
-                        Créer un produit avec le code « {recherche.trim()} »
+                        <Plus className="h-3.5 w-3.5" />
+                        Créer avec « {recherche.trim()} »
                       </button>
                     )}
                   </td>
@@ -814,7 +808,7 @@ export default function ProduitsPage({
                   const statut = getStatutStock(produit.stock, produit.seuil);
                   return (
                     <tr key={produit.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-3 py-2 whitespace-nowrap">
                         <div className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
                           {produit.reference}
                         </div>
@@ -828,9 +822,9 @@ export default function ProduitsPage({
                           {obtenirCodeQrProduit(produit)}
                         </button>
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
                             {produit.imageDataUrl ? (
                               <img
                                 src={produit.imageDataUrl}
@@ -853,17 +847,17 @@ export default function ProduitsPage({
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-slate-700 whitespace-nowrap dark:text-slate-300">
+                      <td className="px-3 py-2 text-slate-700 whitespace-nowrap dark:text-slate-300">
                         {nomCategorieParId[produit.categorieId] ?? 'Non classé'}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono text-slate-700 tabular-nums whitespace-nowrap dark:text-slate-300">
+                      <td className="px-3 py-2 text-right font-mono text-slate-700 tabular-nums whitespace-nowrap dark:text-slate-300">
                         {formatNombre(produit.prixAchat)}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap dark:text-slate-100">
+                      <td className="px-3 py-2 text-right font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap dark:text-slate-100">
                         {formatNombre(produit.prixVente)}
                       </td>
                       <td
-                        className={`px-4 py-3 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
+                        className={`px-3 py-2 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
                           statut === 'rupture'
                             ? 'text-red-600 dark:text-red-400'
                             : statut === 'stock_faible'
@@ -873,13 +867,13 @@ export default function ProduitsPage({
                       >
                         {produit.stock}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono text-slate-600 tabular-nums whitespace-nowrap dark:text-slate-400">
+                      <td className="px-3 py-2 text-right font-mono text-slate-600 tabular-nums whitespace-nowrap dark:text-slate-400">
                         {produit.seuil}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-3 py-2 whitespace-nowrap">
                         {afficherStatut(produit.stock, produit.seuil)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2">
                         <div className="flex items-center justify-center gap-1.5">
                           <button
                             type="button"
@@ -984,9 +978,9 @@ export default function ProduitsPage({
       {/* Modale Ajout / Modification de produit */}
       {modalFormOuverte && (
         <div className="no-print fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-slate-900/50 p-3 sm:p-4 dark:bg-slate-950/75">
-          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-xl sm:p-6 dark:border dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-xl dark:border dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
+              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 {produitEnEdition ? 'Modifier le produit' : 'Ajouter un produit'}
               </h2>
               <button
@@ -998,7 +992,7 @@ export default function ProduitsPage({
               </button>
             </div>
 
-            <form onSubmit={soumettreFormulaire} className="space-y-4">
+            <form onSubmit={soumettreFormulaire} className="space-y-3">
               {erreurForm && (
                 <div className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:border dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
                   {erreurForm}
@@ -1125,9 +1119,6 @@ export default function ProduitsPage({
                     placeholder="Généré automatiquement"
                     className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 font-mono text-xs font-semibold text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   />
-                  <p className="text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-                    Créé automatiquement et prêt à être scanné pour la vente en caisse.
-                  </p>
                 </div>
               </div>
 
@@ -1279,11 +1270,11 @@ export default function ProduitsPage({
       {/* Modale Détail produit */}
       {produitDetail && (
         <div className="no-print fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-slate-900/50 p-4 dark:bg-slate-950/75">
-          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-6 shadow-xl dark:border dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-xl dark:border dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
               <div>
                 <div className="font-mono text-xs text-slate-500 dark:text-slate-400">{produitDetail.reference}</div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">{produitDetail.nom}</h2>
+                <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">{produitDetail.nom}</h2>
               </div>
               <button
                 type="button"
@@ -1295,16 +1286,16 @@ export default function ProduitsPage({
             </div>
 
             {produitDetail.imageDataUrl && (
-              <div className="mb-4 flex justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/60">
+              <div className="mb-3 flex justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-800/60">
                 <img
                   src={produitDetail.imageDataUrl}
                   alt={produitDetail.nom}
-                  className="h-44 w-full object-cover"
+                  className="h-40 w-full object-cover"
                 />
               </div>
             )}
 
-            <dl className="space-y-2.5 text-sm">
+            <dl className="space-y-2 text-xs sm:text-sm">
               <div className="flex justify-between">
                 <dt className="text-slate-500 dark:text-slate-400">Catégorie</dt>
                 <dd className="font-medium text-slate-900 dark:text-slate-100">

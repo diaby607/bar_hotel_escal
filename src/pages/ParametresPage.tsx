@@ -217,37 +217,35 @@ export default function ParametresPage({
     'h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500';
 
   return (
-    <div className="space-y-4">
-      <div className="no-print space-y-4">
+    <div className="space-y-3">
+      <div className="no-print space-y-3">
       {messageSucces && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300">
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           {messageSucces}
         </div>
       )}
 
       {messageErreur && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 dark:border-red-800/70 dark:bg-red-950/40 dark:text-red-300">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-800/70 dark:bg-red-950/40 dark:text-red-300">
           {messageErreur}
         </div>
       )}
 
       {/* Synchronisation multi-appareils temps réel */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0A3072] dark:bg-blue-950/60 dark:text-blue-400">
-              <Cloud className="h-5 w-5" />
+      <section className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:p-4">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0A3072] dark:bg-blue-950/60 dark:text-blue-400">
+              <Cloud className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
-                Synchronisation temps réel multi-appareils
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Synchronisation temps réel
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {cloudActif
-                  ? `Active en direct${cloudEmail ? ` (${cloudEmail})` : ''}. Chaque ajout, modification ou suppression se reflète automatiquement sur tous les appareils.`
-                  : 'Connectez votre compte Google pour partager automatiquement les données en temps réel entre tous vos appareils.'}
-              </p>
+              {cloudActif && cloudEmail && (
+                <p className="text-xs text-slate-500 dark:text-slate-400">{cloudEmail}</p>
+              )}
             </div>
           </div>
 
@@ -288,21 +286,15 @@ export default function ParametresPage({
       </section>
 
       {/* Apparence & Thème sombre */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#0A3072] dark:bg-slate-800 dark:text-amber-400">
-              {estThemeSombre ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
+      <section className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:p-4">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#0A3072] dark:bg-slate-800 dark:text-amber-400">
+              {estThemeSombre ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
             </div>
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
-                Apparence &amp; thème sombre
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Réduisez la fatigue visuelle en soirée · Préférence sauvegardée dans les paramètres de
-                la boutique.
-              </p>
-            </div>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Apparence
+            </h2>
           </div>
 
           <div className="flex items-center gap-2.5 self-start sm:self-center">
@@ -354,45 +346,40 @@ export default function ParametresPage({
       </section>
 
       {/* Machine de Point de Vente (POS) & Impression thermique */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-        <div className="mb-3 flex flex-col gap-3 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0A3072] dark:bg-blue-950/60 dark:text-blue-400">
-              <Printer className="h-5 w-5" />
+      <section className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:p-4">
+        <div className="mb-2.5 flex flex-col gap-2.5 border-b border-slate-100 pb-2.5 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0A3072] dark:bg-blue-950/60 dark:text-blue-400">
+              <Printer className="h-4 w-4" />
             </div>
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
-                Machine POS &amp; impression des tickets
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Adaptez le format des reçus et le confort tactile pour votre terminal de point de vente.
-              </p>
-            </div>
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              POS &amp; impression
+            </h2>
           </div>
 
           <button
             type="button"
             onClick={ouvrirTestImpression}
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#0A3072] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-blue-900 sm:text-sm dark:bg-blue-700 dark:hover:bg-blue-600"
+            className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#0A3072] px-3 text-xs font-semibold text-white transition-colors hover:bg-blue-900 dark:bg-blue-700 dark:hover:bg-blue-600"
           >
-            <Printer className="h-4 w-4 shrink-0" />
+            <Printer className="h-3.5 w-3.5 shrink-0" />
             Tester l&apos;imprimante
           </button>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           <div>
             <div className="mb-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Format de facture / ticket par défaut
+              Format par défaut
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {(
                 [
-                  { id: 'ticket_58', label: 'Ticket 58mm', detail: 'POS compact' },
-                  { id: 'ticket_80', label: 'Ticket 80mm', detail: 'POS standard' },
-                  { id: 'a5_compact', label: 'Reçu A5', detail: 'Demi-page' },
-                  { id: 'a4_pro', label: 'Facture A4 Pro', detail: 'Imprimante bureau' },
-                ] as { id: FormatImpressionFacture; label: string; detail: string }[]
+                  { id: 'ticket_58', label: 'Ticket 58mm' },
+                  { id: 'ticket_80', label: 'Ticket 80mm' },
+                  { id: 'a5_compact', label: 'Reçu A5' },
+                  { id: 'a4_pro', label: 'Facture A4 Pro' },
+                ] as { id: FormatImpressionFacture; label: string }[]
               ).map((opt) => {
                 const actif = (form.formatImpressionDefaut ?? 'ticket_80') === opt.id;
                 return (
@@ -408,36 +395,24 @@ export default function ParametresPage({
                       onSauvegarderParametres(misAJour);
                       afficherSucces(`Format par défaut enregistré : ${opt.label}.`);
                     }}
-                    className={`rounded-lg border px-3 py-2 text-left transition-colors ${
+                    className={`rounded-lg border px-3 py-2 text-center text-xs font-bold transition-colors ${
                       actif
                         ? 'border-[#0A3072] bg-[#0A3072] text-white dark:border-blue-600 dark:bg-blue-700'
                         : 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:bg-slate-800'
                     }`}
                   >
-                    <div className="text-xs font-bold">{opt.label}</div>
-                    <div
-                      className={`text-[10px] ${
-                        actif ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'
-                      }`}
-                    >
-                      {opt.detail}
-                    </div>
+                    {opt.label}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
-              <div>
-                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                  Mode écran tactile POS
-                </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Agrandit les boutons et champs pour une saisie rapide au doigt.
-                </div>
-              </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label className="flex cursor-pointer items-center justify-between gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800/60">
+              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                Mode écran tactile POS
+              </span>
               <input
                 type="checkbox"
                 checked={Boolean(form.modePdv)}
@@ -449,19 +424,14 @@ export default function ParametresPage({
                     e.target.checked ? 'Mode écran tactile POS activé.' : 'Mode standard rétabli.'
                   );
                 }}
-                className="h-5 w-5 shrink-0 rounded border-slate-300 text-[#0A3072] focus:ring-blue-600"
+                className="h-4 w-4 shrink-0 rounded border-slate-300 text-[#0A3072] focus:ring-blue-600"
               />
             </label>
 
-            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
-              <div>
-                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                  Impression auto après vente
-                </div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Lance directement l&apos;impression du ticket après encaissement.
-                </div>
-              </div>
+            <label className="flex cursor-pointer items-center justify-between gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800/60">
+              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                Impression auto après vente
+              </span>
               <input
                 type="checkbox"
                 checked={Boolean(form.impressionAutoVente)}
@@ -478,7 +448,7 @@ export default function ParametresPage({
                       : 'Impression automatique désactivée.'
                   );
                 }}
-                className="h-5 w-5 shrink-0 rounded border-slate-300 text-[#0A3072] focus:ring-blue-600"
+                className="h-4 w-4 shrink-0 rounded border-slate-300 text-[#0A3072] focus:ring-blue-600"
               />
             </label>
           </div>
@@ -493,19 +463,18 @@ export default function ParametresPage({
       />
 
       {/* Accès vers la page dédiée Utilisateurs & rôles */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0A3072] dark:bg-blue-950/60 dark:text-blue-400">
-              <Users className="h-5 w-5" />
+      <section className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:p-4">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0A3072] dark:bg-blue-950/60 dark:text-blue-400">
+              <Users className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 Utilisateurs &amp; rôles
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {donnees.utilisateurs.length} compte(s) secondaire(s) enregistré(s) · Gestion des
-                accès Admin, Comptable et Caissier.
+                {donnees.utilisateurs.length} compte(s)
               </p>
             </div>
           </div>
@@ -513,19 +482,19 @@ export default function ParametresPage({
           <button
             type="button"
             onClick={onAllerUtilisateurs}
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#0A3072] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-blue-900 sm:text-sm dark:bg-blue-700 dark:hover:bg-blue-600"
+            className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#0A3072] px-3 text-xs font-semibold text-white transition-colors hover:bg-blue-900 dark:bg-blue-700 dark:hover:bg-blue-600"
           >
-            <Users className="h-4 w-4 shrink-0" />
-            <span>Gérer les utilisateurs</span>
-            <ChevronRight className="h-4 w-4 shrink-0" />
+            <Users className="h-3.5 w-3.5 shrink-0" />
+            <span>Gérer</span>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0" />
           </button>
         </div>
       </section>
 
       {/* Informations de la boutique */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-2.5 dark:border-slate-800">
-          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
+      <section className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:p-4">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-100 pb-2 dark:border-slate-800">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
             Informations de la boutique
           </h2>
 
@@ -725,12 +694,12 @@ export default function ParametresPage({
       </section>
 
       {/* Plafond et règles de limite de crédit */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-slate-800">
+      <section className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:p-4">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-orange-600 dark:text-orange-400" />
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
-              Limite de crédit autorisée
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Limite de crédit
             </h2>
           </div>
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -806,27 +775,16 @@ export default function ParametresPage({
             </button>
           </div>
         </form>
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-          {(form.modeLimiteCredit ?? 'par_client') === 'par_client'
-            ? "Empêche un même client de dépasser ce montant total d'impayés lors d'une vente à crédit."
-            : 'Empêche le total de tous les crédits en cours de la boutique de dépasser ce plafond.'}
-        </p>
       </section>
 
       {/* Exportation complète des données (Excel & Word) */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <Download className="h-4 w-4 text-[#0A3072] dark:text-blue-400" />
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
-                Exportation des données
-              </h2>
-            </div>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Synthèse financière, produits &amp; stocks, ventes, crédits clients, dépenses,
-              mouvements et catégories.
-            </p>
+      <section className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:p-4">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <Download className="h-4 w-4 text-[#0A3072] dark:text-blue-400" />
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Exportation des données
+            </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -867,14 +825,9 @@ export default function ParametresPage({
             }`}
           >
             <div className="no-print mb-3 flex items-center justify-between border-b border-slate-200 pb-2.5">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">
-                  Test d&apos;impression ({formatTest === 'ticket_58' ? 'Ticket 58mm' : formatTest === 'ticket_80' ? 'Ticket 80mm' : formatTest === 'a5_compact' ? 'Reçu A5' : 'Facture A4 Pro'})
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Sélectionnez votre imprimante Xprinter dans la fenêtre d&apos;impression.
-                </p>
-              </div>
+              <h3 className="text-sm font-bold text-slate-900">
+                Test d&apos;impression ({formatTest === 'ticket_58' ? 'Ticket 58mm' : formatTest === 'ticket_80' ? 'Ticket 80mm' : formatTest === 'a5_compact' ? 'Reçu A5' : 'Facture A4 Pro'})
+              </h3>
               <button
                 type="button"
                 onClick={() => setTicketTestOuvert(false)}

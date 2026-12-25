@@ -35,7 +35,7 @@ import { verifierDepenseAutorisee } from './services/depenses';
 import {
   EmailAutorise,
   abonnerBoutiqueTempsReel,
-  boutiqueCloudExiste,
+  etatBoutiqueCloud,
   fsAjouterApportCaisse,
   fsAjouterCategorie,
   fsAjouterDepense,
@@ -180,16 +180,175 @@ export default function App() {
   useEffect(() => {
     let annule = false;
     let desabonnerTempsReel: (() => void) | null = null;
+    let retryTimer: number | null = null;
+    let tentativeEnCours = false;
+    let utilisateurCourant: User | null = null;
+
+    const annulerRetry = () => {
+      if (retryTimer !== null) {
+        window.clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+    };
 
     const arreterEcoute = () => {
+      annulerRetry();
       if (desabonnerTempsReel) {
         desabonnerTempsReel();
         desabonnerTempsReel = null;
       }
     };
 
+    const planifierReconnexion = () => {
+      if (annule || !utilisateurCourant || retryTimer !== null) return;
+      retryTimer = window.setTimeout(() => {
+        retryTimer = null;
+        if (!annule && utilisateurCourant) {
+          void activerSynchronisation(utilisateurCourant);
+        }
+      }, 5000);
+    };
+
+    const activerSynchronisation = async (user: User) => {
+      if (annule || tentativeEnCours) return;
+      tentativeEnCours = true;
+      arreterEcoute();
+
+      try {
+        const acces = await verifierAccesBoutique(user);
+        if (annule || utilisateurCourant?.uid !== user.uid) return;
+
+        if (acces.statut === 'erreur_reseau') {
+          setCloudActif(false);
+          setGoogleErreur('Connexion réseau interrompue — reconnexion automatique...');
+          setAuthInitialise(true);
+          planifierReconnexion();
+          return;
+        }
+
+        if (acces.statut === 'refuse' || !acces.autorise) {
+          const msg =
+            "Ce compte Google n'est pas encore autorisé. Demandez à l'administrateur de l'ajouter dans Utilisateurs & rôles.";
+          setCloudActif(false);
+          setCloudEstAdmin(false);
+          setEmailsAutorises([]);
+          setGoogleErreur(msg);
+          toast.erreur('Accès refusé', msg);
+          await signOut(auth);
+          return;
+        }
+
+        setGoogleErreur('');
+        setCloudEstAdmin(acces.isShopAdmin);
+
+        // Initialise ou termine le seeding de la boutique cloud une seule fois (admin uniquement)
+        if (acces.isShopAdmin) {
+          const etat = await etatBoutiqueCloud();
+          if (annule || utilisateurCourant?.uid !== user.uid) return;
+          if (etat === 'erreur') {
+            setCloudActif(false);
+            setGoogleErreur('Cloud momentanément inaccessible — reconnexion automatique...');
+            setAuthInitialise(true);
+            planifierReconnexion();
+            return;
+          }
+          if (etat === 'absente' || etat === 'incomplete') {
+            await initialiserBoutiqueCloud(user, donneesRef.current);
+          }
+        }
+
+        if (annule || utilisateurCourant?.uid !== user.uid) return;
+
+        // Connecte automatiquement la session applicative alignée sur le compte Google vérifié
+        setSession((prev) => {
+          if (prev && prev.id === user.uid && prev.role === acces.role) return prev;
+          const nouvelle: SessionUtilisateur = {
+            id: user.uid,
+            nom: acces.nom,
+            nomUtilisateur: user.email?.split('@')[0] || acces.nom,
+            role: acces.role,
+          };
+          if (!prev || prev.role !== acces.role) {
+            setPageActive(getPageDefautRole(nouvelle.role));
+          }
+          return nouvelle;
+        });
+
+        setCloudActif(true);
+
+        // Abonnement temps réel à toutes les collections partagées
+        desabonnerTempsReel = abonnerBoutiqueTempsReel(acces.isShopAdmin, {
+          onCategories: (categories) => {
+            setDonnees((prev) => ({ ...prev, categories }));
+          },
+          onProduits: (produits) => {
+            setDonnees((prev) => ({ ...prev, produits }));
+          },
+          onVentes: (ventes) => {
+            setDonnees((prev) => ({ ...prev, ventes }));
+          },
+          onMouvements: (mouvementsStock) => {
+            setDonnees((prev) => ({ ...prev, mouvementsStock }));
+          },
+          onDepenses: (depenses) => {
+            setDonnees((prev) => ({ ...prev, depenses }));
+          },
+          onApports: (apportsCaisse) => {
+            setDonnees((prev) => ({ ...prev, apportsCaisse }));
+          },
+          onParametres: (parametres) => {
+            setDonnees((prev) => ({
+              ...prev,
+              parametres: {
+                ...prev.parametres,
+                ...parametres,
+                codeMaitreAdmin: codeMaitreCloudRef.current ?? prev.parametres.codeMaitreAdmin,
+              },
+            }));
+          },
+          onCodeMaitre: (code) => {
+            codeMaitreCloudRef.current = code;
+            if (code !== undefined) {
+              setDonnees((prev) => ({
+                ...prev,
+                parametres: {
+                  ...prev.parametres,
+                  codeMaitreAdmin: code,
+                },
+              }));
+            }
+          },
+          onUtilisateurs: (utilisateurs) => {
+            setDonnees((prev) => ({ ...prev, utilisateurs }));
+          },
+          onEmailsAutorises: (liste) => {
+            setEmailsAutorises(liste);
+          },
+          onSyncError: (message) => {
+            setGoogleErreur(message);
+            toast.erreur('Synchronisation cloud', message);
+          },
+        });
+        setAuthInitialise(true);
+      } catch (err) {
+        console.error('Erreur initialisation sync temps réel:', err);
+        if (!annule) {
+          const msg =
+            err instanceof Error
+              ? `Erreur de synchronisation : ${err.message}`
+              : "Impossible d'activer la synchronisation temps réel.";
+          setGoogleErreur(msg);
+          setAuthInitialise(true);
+          planifierReconnexion();
+        }
+      } finally {
+        tentativeEnCours = false;
+      }
+    };
+
     const unsubAuth = onAuthStateChanged(auth, (user) => {
       arreterEcoute();
+      utilisateurCourant = user;
       setFirebaseUser(user);
 
       if (!user) {
@@ -200,122 +359,21 @@ export default function App() {
         return;
       }
 
-      void (async () => {
-        try {
-          const acces = await verifierAccesBoutique(user);
-          if (annule) return;
-
-          if (!acces.autorise) {
-            const msg =
-              "Ce compte Google n'est pas encore autorisé. Demandez à l'administrateur de l'ajouter dans Utilisateurs & rôles.";
-            setCloudActif(false);
-            setCloudEstAdmin(false);
-            setEmailsAutorises([]);
-            setGoogleErreur(msg);
-            toast.erreur('Accès refusé', msg);
-            await signOut(auth);
-            return;
-          }
-
-          setGoogleErreur('');
-          setCloudEstAdmin(acces.isShopAdmin);
-
-          // Initialise automatiquement la boutique cloud une seule fois si vide (admin uniquement)
-          if (acces.isShopAdmin) {
-            const existe = await boutiqueCloudExiste();
-            if (!existe && !annule) {
-              await initialiserBoutiqueCloud(user, donneesRef.current);
-            }
-          }
-
-          if (annule) return;
-
-          // Connecte automatiquement la session applicative si aucune session locale n'est active
-          setSession((prev) => {
-            if (prev) return prev;
-            const nouvelle: SessionUtilisateur = {
-              id: user.uid,
-              nom: acces.nom,
-              nomUtilisateur: user.email?.split('@')[0] || acces.nom,
-              role: acces.role,
-            };
-            setPageActive(getPageDefautRole(nouvelle.role));
-            return nouvelle;
-          });
-
-          setCloudActif(true);
-
-          // Abonnement temps réel à toutes les collections partagées
-          desabonnerTempsReel = abonnerBoutiqueTempsReel(acces.isShopAdmin, {
-            onCategories: (categories) => {
-              setDonnees((prev) => ({ ...prev, categories }));
-            },
-            onProduits: (produits) => {
-              setDonnees((prev) => ({ ...prev, produits }));
-            },
-            onVentes: (ventes) => {
-              setDonnees((prev) => ({ ...prev, ventes }));
-            },
-            onMouvements: (mouvementsStock) => {
-              setDonnees((prev) => ({ ...prev, mouvementsStock }));
-            },
-            onDepenses: (depenses) => {
-              setDonnees((prev) => ({ ...prev, depenses }));
-            },
-            onApports: (apportsCaisse) => {
-              setDonnees((prev) => ({ ...prev, apportsCaisse }));
-            },
-            onParametres: (parametres) => {
-              setDonnees((prev) => ({
-                ...prev,
-                parametres: {
-                  ...prev.parametres,
-                  ...parametres,
-                  codeMaitreAdmin: codeMaitreCloudRef.current ?? prev.parametres.codeMaitreAdmin,
-                },
-              }));
-            },
-            onCodeMaitre: (code) => {
-              codeMaitreCloudRef.current = code;
-              if (code !== undefined) {
-                setDonnees((prev) => ({
-                  ...prev,
-                  parametres: {
-                    ...prev.parametres,
-                    codeMaitreAdmin: code,
-                  },
-                }));
-              }
-            },
-            onUtilisateurs: (utilisateurs) => {
-              setDonnees((prev) => ({ ...prev, utilisateurs }));
-            },
-            onEmailsAutorises: (liste) => {
-              setEmailsAutorises(liste);
-            },
-            onSyncError: (message) => {
-              setGoogleErreur(message);
-              toast.erreur('Synchronisation cloud', message);
-            },
-          });
-          setAuthInitialise(true);
-        } catch (err) {
-          console.error('Erreur initialisation sync temps réel:', err);
-          if (!annule) {
-            const msg =
-              err instanceof Error
-                ? `Erreur de synchronisation : ${err.message}`
-                : "Impossible d'activer la synchronisation temps réel.";
-            setGoogleErreur(msg);
-            setAuthInitialise(true);
-            toast.erreur('Synchronisation cloud', msg);
-          }
-        }
-      })();
+      void activerSynchronisation(user);
     });
+
+    const surRetourReseau = () => {
+      if (utilisateurCourant && !cloudActifRef.current) {
+        annulerRetry();
+        void activerSynchronisation(utilisateurCourant);
+      }
+    };
+
+    window.addEventListener('online', surRetourReseau);
 
     return () => {
       annule = true;
+      window.removeEventListener('online', surRetourReseau);
       arreterEcoute();
       unsubAuth();
     };
@@ -388,6 +446,10 @@ export default function App() {
           "Ce domaine n'est pas encore autorisé dans Firebase Auth (Authentication > Authorized domains).";
         setGoogleErreur(msg);
         toast.erreur('Domaine non autorisé', msg);
+      } else if (code === 'auth/popup-blocked') {
+        const msg = 'Fenêtre Google bloquée par le navigateur. Autorisez les pop-ups puis réessayez.';
+        setGoogleErreur(msg);
+        toast.erreur('Pop-up bloquée', msg);
       } else {
         const msg = 'La connexion Google a échoué. Réessayez.';
         setGoogleErreur(msg);
@@ -917,26 +979,23 @@ export default function App() {
           onDeconnexion={gererDeconnexion}
         />
 
-        <main className="flex-1 p-3 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] sm:p-6 lg:pb-6">
+        <main className="flex-1 p-2.5 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:p-4 lg:pb-4">
           {authInitialise && !cloudActif && (
-            <div className="no-print mb-3 flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <p className="font-semibold">
-                  Synchronisation multi-appareils inactive sur cet appareil
-                </p>
-                <p className="text-[11px] opacity-90">
-                  {googleErreur ||
-                    'Connectez votre compte Google une seule fois pour voir les mêmes données en temps réel sur tous vos appareils.'}
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={googleEnCours}
-                onClick={() => void gererConnexionGoogle()}
-                className="inline-flex h-8 shrink-0 items-center justify-center rounded-lg bg-[#0A3072] px-3 text-xs font-semibold text-white hover:bg-blue-900 disabled:opacity-60"
-              >
-                {googleEnCours ? 'Connexion...' : 'Connecter Google'}
-              </button>
+            <div className="no-print mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+              <span className="min-w-0 font-medium">
+                {googleErreur ||
+                  'Mode local : connectez Google une fois pour la synchronisation automatique.'}
+              </span>
+              {!firebaseUser && (
+                <button
+                  type="button"
+                  disabled={googleEnCours}
+                  onClick={() => void gererConnexionGoogle()}
+                  className="inline-flex h-7 shrink-0 items-center justify-center rounded-md bg-[#0A3072] px-2.5 text-xs font-semibold text-white hover:bg-blue-900 disabled:opacity-60"
+                >
+                  {googleEnCours ? 'Connexion...' : 'Connecter Google'}
+                </button>
+              )}
             </div>
           )}
 

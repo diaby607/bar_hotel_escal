@@ -383,8 +383,8 @@ export default function CreditsPage({
       )}
 
       {/* Cartes récapitulatives compactes */}
-      <div className="no-print grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-3 dark:border-slate-800 dark:bg-slate-900">
+      <div className="no-print grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between gap-1">
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Crédits à recouvrer</span>
             <CreditCard className="h-3.5 w-3.5 shrink-0 text-orange-600 dark:text-orange-400" />
@@ -392,16 +392,14 @@ export default function CreditsPage({
           <div className="mt-1 font-mono text-lg font-bold text-orange-600 tabular-nums dark:text-orange-400">
             {formatPrix(stats.totalDu, parametres.devise)}
           </div>
-          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
-            {stats.nbEnCours} dossier(s) en cours
-            {limiteActive > 0 &&
-              ` · Plafond ${formatPrix(limiteActive, parametres.devise)} (${
-                modeLimiteActif === 'globale' ? 'global' : 'client'
-              })`}
-          </div>
+          {limiteActive > 0 && (
+            <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+              Plafond {formatPrix(limiteActive, parametres.devise)} ({modeLimiteActif === 'globale' ? 'global' : 'client'})
+            </div>
+          )}
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-3 dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between gap-1">
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Déjà encaissé</span>
             <Wallet className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -409,25 +407,20 @@ export default function CreditsPage({
           <div className="mt-1 font-mono text-lg font-bold text-emerald-700 tabular-nums dark:text-emerald-400">
             {formatPrix(stats.totalEncaisse, parametres.devise)}
           </div>
-          <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
-            Acomptes & remboursements
-          </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-3 dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Clients non soldés</div>
           <div className="mt-1 font-mono text-lg font-bold text-slate-900 tabular-nums dark:text-slate-100">
             {stats.nbEnCours}
           </div>
-          <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">En attente de paiement</div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-3 dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Crédits soldés</div>
           <div className="mt-1 font-mono text-lg font-bold text-blue-700 tabular-nums dark:text-blue-400">
             {stats.nbSoldes}
           </div>
-          <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">Entièrement remboursés</div>
         </div>
       </div>
 
@@ -612,13 +605,13 @@ export default function CreditsPage({
             <table className="w-full border-collapse text-left text-xs">
               <thead>
                 <tr className="bg-[#0D357A] text-[11px] font-semibold text-white dark:bg-slate-800 dark:text-slate-100">
-                  <th className="px-3 py-2.5">Client</th>
-                  <th className="px-3 py-2.5 text-center">Factures</th>
-                  <th className="px-3 py-2.5">Prochaine échéance</th>
-                  <th className="px-3 py-2.5 text-right">Total facturé</th>
-                  <th className="px-3 py-2.5 text-right">Déjà payé</th>
-                  <th className="px-3 py-2.5 text-right">Cumul restant dû</th>
-                  <th className="px-3 py-2.5 text-center">Actions</th>
+                  <th className="px-2.5 py-2">Client</th>
+                  <th className="px-2.5 py-2 text-center">Factures</th>
+                  <th className="px-2.5 py-2">Échéance</th>
+                  <th className="px-2.5 py-2 text-right">Facturé</th>
+                  <th className="px-2.5 py-2 text-right">Payé</th>
+                  <th className="px-2.5 py-2 text-right">Restant dû</th>
+                  <th className="px-2.5 py-2 text-center">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -636,7 +629,7 @@ export default function CreditsPage({
                       c.totalReste >= limiteActive;
                     return (
                       <tr key={c.cle} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                        <td className="px-3 py-2.5">
+                        <td className="px-2.5 py-2">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-semibold text-slate-900 dark:text-slate-100">{c.nom}</span>
                             {c.nbEnRetard > 0 && (
@@ -665,22 +658,22 @@ export default function CreditsPage({
                             </div>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 text-center font-mono font-semibold text-slate-800 dark:text-slate-200">
+                        <td className="px-2.5 py-2 text-center font-mono font-semibold text-slate-800 dark:text-slate-200">
                           {c.nbFactures}
                         </td>
-                        <td className="px-3 py-2.5 text-slate-600 dark:text-slate-400">
+                        <td className="px-2.5 py-2 text-slate-600 dark:text-slate-400">
                           {c.prochaineEcheance ? formatDateCourte(c.prochaineEcheance) : '—'}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                        <td className="px-2.5 py-2 text-right font-mono font-semibold text-slate-900 tabular-nums dark:text-slate-100">
                           {formatPrix(c.totalFacture, parametres.devise)}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+                        <td className="px-2.5 py-2 text-right font-mono font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
                           {formatPrix(c.totalPaye, parametres.devise)}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono font-bold text-orange-600 tabular-nums dark:text-orange-400">
+                        <td className="px-2.5 py-2 text-right font-mono font-bold text-orange-600 tabular-nums dark:text-orange-400">
                           {formatPrix(c.totalReste, parametres.devise)}
                         </td>
-                        <td className="px-3 py-2.5">
+                        <td className="px-2.5 py-2">
                           <div className="flex items-center justify-center gap-1.5">
                             <a
                               href={getLienWhatsAppClientTotal(c)}
@@ -864,14 +857,14 @@ export default function CreditsPage({
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="bg-[#0D357A] text-[11px] font-semibold text-white dark:bg-slate-800 dark:text-slate-100">
-                <th className="whitespace-nowrap px-3 py-2.5">N° Facture</th>
-                <th className="px-2.5 py-2.5">Client</th>
-                <th className="whitespace-nowrap px-2.5 py-2.5">Date</th>
-                <th className="whitespace-nowrap px-2.5 py-2.5 text-right">Total</th>
-                <th className="whitespace-nowrap px-2.5 py-2.5 text-right">Déjà payé</th>
-                <th className="whitespace-nowrap px-2.5 py-2.5 text-right">Reste à payer</th>
-                <th className="whitespace-nowrap px-2.5 py-2.5 text-center">Statut</th>
-                <th className="whitespace-nowrap px-3 py-2.5 text-center">Actions</th>
+                <th className="whitespace-nowrap px-2.5 py-2">N° Facture</th>
+                <th className="px-2.5 py-2">Client</th>
+                <th className="whitespace-nowrap px-2.5 py-2">Date</th>
+                <th className="whitespace-nowrap px-2.5 py-2 text-right">Total</th>
+                <th className="whitespace-nowrap px-2.5 py-2 text-right">Payé</th>
+                <th className="whitespace-nowrap px-2.5 py-2 text-right">Reste</th>
+                <th className="whitespace-nowrap px-2.5 py-2 text-center">Statut</th>
+                <th className="whitespace-nowrap px-2.5 py-2 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -890,10 +883,10 @@ export default function CreditsPage({
 
                   return (
                     <tr key={v.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                      <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs font-semibold text-blue-700 dark:text-blue-400">
+                      <td className="whitespace-nowrap px-2.5 py-2 font-mono text-xs font-semibold text-blue-700 dark:text-blue-400">
                         {v.numeroFacture}
                       </td>
-                      <td className="px-2.5 py-2.5">
+                      <td className="px-2.5 py-2">
                         <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">{v.clientNom}</div>
                         {v.clientTelephone && (
                           <div className="mt-0.5 flex items-center gap-1.5">
@@ -911,7 +904,7 @@ export default function CreditsPage({
                           </div>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-2.5 py-2.5 text-[11px] text-slate-600 dark:text-slate-400">
+                      <td className="whitespace-nowrap px-2.5 py-2 text-[11px] text-slate-600 dark:text-slate-400">
                         <div>{formatDateHeure(v.date)}</div>
                         {!estSolde && (
                           <div className="mt-0.5 flex flex-wrap items-center gap-1">
@@ -941,14 +934,14 @@ export default function CreditsPage({
                           </div>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-2.5 py-2.5 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                      <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-xs font-semibold text-slate-900 tabular-nums dark:text-slate-100">
                         {formatPrix(v.total, parametres.devise)}
                       </td>
-                      <td className="whitespace-nowrap px-2.5 py-2.5 text-right font-mono text-xs font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+                      <td className="whitespace-nowrap px-2.5 py-2 text-right font-mono text-xs font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
                         {formatPrix(paye, parametres.devise)}
                       </td>
                       <td
-                        className={`whitespace-nowrap px-2.5 py-2.5 text-right font-mono text-xs font-bold tabular-nums ${
+                        className={`whitespace-nowrap px-2.5 py-2 text-right font-mono text-xs font-bold tabular-nums ${
                           estSolde
                             ? 'text-slate-400 dark:text-slate-500'
                             : 'text-orange-600 dark:text-orange-400'
@@ -956,7 +949,7 @@ export default function CreditsPage({
                       >
                         {formatPrix(reste, parametres.devise)}
                       </td>
-                      <td className="whitespace-nowrap px-2.5 py-2.5 text-center">
+                      <td className="whitespace-nowrap px-2.5 py-2 text-center">
                         <span
                           className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                             estSolde
@@ -967,7 +960,7 @@ export default function CreditsPage({
                           {estSolde ? 'Soldé' : 'En cours'}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-2.5">
+                      <td className="whitespace-nowrap px-2.5 py-2">
                         <div className="flex items-center justify-center gap-1.5">
                           <a
                             href={getLienWhatsApp(v.clientTelephone, v, reste)}
@@ -1023,10 +1016,10 @@ export default function CreditsPage({
       {/* Modale d'encaissement d'un versement sur crédit */}
       {venteAEncaisser && (
         <div className="no-print fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-slate-900/50 p-4 dark:bg-slate-950/75">
-          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-xl sm:p-6 dark:border dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-xl dark:border dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
               <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   Encaisser un versement
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1046,7 +1039,7 @@ export default function CreditsPage({
               const paye = Math.min(venteAEncaisser.total, venteAEncaisser.montantPaye ?? 0);
               const reste = Math.max(0, venteAEncaisser.total - paye);
               return (
-                <form onSubmit={validerVersement} className="space-y-4">
+                <form onSubmit={validerVersement} className="space-y-3">
                   <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center text-xs dark:bg-slate-800/80">
                     <div>
                       <div className="text-slate-500 dark:text-slate-400">Total</div>
@@ -1154,7 +1147,7 @@ export default function CreditsPage({
       {venteDetailCourante && (
         <div className="print-container fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-slate-900/50 p-4 dark:bg-slate-950/75">
           <div
-            className={`print-sheet max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-xl sm:p-6 dark:border dark:border-slate-800 dark:bg-slate-900 ${
+            className={`print-sheet max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-xl dark:border dark:border-slate-800 dark:bg-slate-900 ${
               formatImpression === 'a4_pro'
                 ? 'max-w-3xl'
                 : formatImpression === 'a5_compact'
@@ -1164,8 +1157,8 @@ export default function CreditsPage({
                     : 'max-w-md'
             }`}
           >
-            <div className="no-print mb-4 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+            <div className="no-print mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 Détail crédit · {venteDetailCourante.numeroFacture}
               </h3>
               <button
@@ -1284,12 +1277,12 @@ export default function CreditsPage({
       {/* Modale de configuration de la limite de crédit */}
       {modalLimiteOuverte && (
         <div className="no-print fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-slate-900/50 p-4 dark:bg-slate-950/75">
-          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-xl sm:p-6 dark:border dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-xl dark:border dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-orange-600 dark:text-orange-400" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  Configurer la limite de crédit
+                <ShieldCheck className="h-4 w-4 text-orange-600 dark:text-orange-400" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  Limite de crédit
                 </h3>
               </div>
               <button
@@ -1301,10 +1294,10 @@ export default function CreditsPage({
               </button>
             </div>
 
-            <form onSubmit={enregistrerLimiteCredit} className="space-y-4">
+            <form onSubmit={enregistrerLimiteCredit} className="space-y-3">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  Plafond maximum autorisé ({parametres.devise})
+                  Plafond maximum ({parametres.devise})
                 </label>
                 <input
                   type="number"
@@ -1313,15 +1306,12 @@ export default function CreditsPage({
                   value={limiteInput}
                   onChange={(e) => setLimiteInput(e.target.value)}
                   placeholder="0 = aucune limite"
-                  className="min-h-[44px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:border-orange-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 font-mono text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:border-orange-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
                 />
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                  Saisissez 0 pour autoriser des crédits sans plafond.
-                </p>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Type de limite
                 </label>
                 <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800">
@@ -1348,11 +1338,6 @@ export default function CreditsPage({
                     Globale boutique
                   </button>
                 </div>
-                <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  {modeLimiteInput === 'par_client'
-                    ? 'Aucun client ne pourra cumuler plus que ce montant en impayés.'
-                    : 'Le total de tous les crédits de la boutique ne pourra pas dépasser ce montant.'}
-                </p>
               </div>
 
               <div className="flex gap-2 pt-1">
@@ -1379,10 +1364,10 @@ export default function CreditsPage({
       {/* Modale de modification de la date d'échéance après vente */}
       {venteEcheanceEnEdition && (
         <div className="no-print fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-slate-900/50 p-4 dark:bg-slate-950/75">
-          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-xl sm:p-6 dark:border dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-xl dark:border dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
               <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   Modifier la date d&apos;échéance
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1398,7 +1383,7 @@ export default function CreditsPage({
               </button>
             </div>
 
-            <form onSubmit={validerEditionEcheance} className="space-y-4">
+            <form onSubmit={validerEditionEcheance} className="space-y-3">
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
                   <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">

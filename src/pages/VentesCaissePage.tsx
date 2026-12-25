@@ -660,10 +660,10 @@ export default function VentesCaissePage({
   const nbArticlesPanier = panier.reduce((s, l) => s + l.quantite, 0);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Barre supérieure : recherche pleine largeur + bouton Panier + Dernier reçu */}
-      <section className="no-print rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:sticky sm:top-[calc(4rem+env(safe-area-inset-top,0px))] sm:z-10 sm:p-4 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+      <section className="no-print rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm sm:sticky sm:top-[calc(4rem+env(safe-area-inset-top,0px))] sm:z-10 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
             <input
@@ -671,8 +671,8 @@ export default function VentesCaissePage({
               value={recherche}
               onChange={(e) => setRecherche(e.target.value)}
               onKeyDown={gererToucheRecherche}
-              placeholder="Chercher ou scanner (nom, réf., code QR, code-barres)..."
-              className="min-h-[44px] w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
+              placeholder="Chercher ou scanner..."
+              className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
             />
           </div>
 
@@ -778,7 +778,7 @@ export default function VentesCaissePage({
             Aucun produit ne correspond à votre recherche.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 xl:grid-cols-4">
             {produitsDisponibles.map((p) => {
               const qtePanier = quantiteDansPanier.get(p.id) ?? 0;
               return (
@@ -788,7 +788,7 @@ export default function VentesCaissePage({
                 >
                   <div>
                     {/* Zone image produit */}
-                    <div className="relative flex h-36 w-full items-center justify-center overflow-hidden bg-slate-100 dark:bg-slate-800/80">
+                    <div className="relative flex h-28 w-full items-center justify-center overflow-hidden bg-slate-100 dark:bg-slate-800/80">
                       {p.imageDataUrl ? (
                         <img
                           src={p.imageDataUrl}
@@ -796,7 +796,7 @@ export default function VentesCaissePage({
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <Package className="h-9 w-9 text-slate-300 dark:text-slate-600" />
+                        <Package className="h-8 w-8 text-slate-300 dark:text-slate-600" />
                       )}
 
                       {peutModifierProduit && onModifierProduit && (
@@ -809,15 +809,15 @@ export default function VentesCaissePage({
                               ? `Changer la photo de ${p.nom}`
                               : `Ajouter une photo à ${p.nom}`
                           }
-                          className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900/65 text-white backdrop-blur-sm transition-colors hover:bg-[#0A3072]"
+                          className="absolute right-1.5 top-1.5 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900/65 text-white backdrop-blur-sm transition-colors hover:bg-[#0A3072]"
                         >
-                          <Camera className="h-4 w-4" />
+                          <Camera className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>
 
-                    <div className="p-3.5 pb-0">
-                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <div className="p-2.5 pb-0">
+                      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
                         <span className="font-mono font-semibold">{p.reference}</span>
                         <span
                           className={`font-mono font-semibold tabular-nums ${
@@ -826,24 +826,24 @@ export default function VentesCaissePage({
                               : 'text-emerald-700 dark:text-emerald-400'
                           }`}
                         >
-                          Stock: {p.stock}
+                          {p.stock}
                         </span>
                       </div>
-                      <h3 className="mt-1.5 line-clamp-2 text-sm font-bold text-slate-900 dark:text-slate-100">
+                      <h3 className="mt-1 line-clamp-2 text-xs font-bold text-slate-900 sm:text-sm dark:text-slate-100">
                         {p.nom}
                       </h3>
                     </div>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 p-3.5 pt-3 dark:border-slate-800">
-                    <span className="font-mono text-sm font-bold text-blue-700 tabular-nums dark:text-blue-400">
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 p-2.5 pt-2 dark:border-slate-800">
+                    <span className="font-mono text-xs font-bold text-blue-700 tabular-nums sm:text-sm dark:text-blue-400">
                       {formatPrix(p.prixVente, parametres.devise)}
                     </span>
                     <button
                       type="button"
                       disabled={p.stock <= 0}
                       onClick={() => ajouterAuPanier(p)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
+                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-blue-700 px-2.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Ajouter
@@ -871,11 +871,11 @@ export default function VentesCaissePage({
             className="flex h-dvh max-h-full w-full max-w-md flex-col bg-white shadow-2xl dark:border-l dark:border-slate-800 dark:bg-slate-900"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="pt-safe flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3.5 sm:px-5 dark:border-slate-800">
+            <div className="pt-safe flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <ShoppingCart className="h-5 w-5 text-[#0A3072] dark:text-blue-400" />
-                <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  Panier en cours ({nbArticlesPanier})
+                <ShoppingCart className="h-4 w-4 text-[#0A3072] dark:text-blue-400" />
+                <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  Panier ({nbArticlesPanier})
                 </h2>
               </div>
               <div className="flex items-center gap-1.5">
@@ -901,7 +901,7 @@ export default function VentesCaissePage({
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
               {erreur && (
                 <div className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:border dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
                   {erreur}
@@ -1328,7 +1328,7 @@ export default function VentesCaissePage({
               </div>
             </div>
 
-            <div className="shrink-0 space-y-3 border-t border-slate-200 bg-slate-50 p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:p-5 dark:border-slate-800 dark:bg-slate-950/60">
+            <div className="shrink-0 space-y-2.5 border-t border-slate-200 bg-slate-50 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] dark:border-slate-800 dark:bg-slate-950/60">
               <div className="space-y-1">
                 {montantRemise > 0 && (
                   <>
@@ -1398,7 +1398,7 @@ export default function VentesCaissePage({
       {derniereVente && apercuOuvert && (
         <div className="print-container fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-slate-900/50 p-4 dark:bg-slate-950/75">
           <div
-            className={`print-sheet max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-xl sm:p-6 dark:border dark:border-slate-800 dark:bg-slate-900 ${
+            className={`print-sheet max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-xl dark:border dark:border-slate-800 dark:bg-slate-900 ${
               formatImpression === 'a4_pro'
                 ? 'max-w-3xl'
                 : formatImpression === 'a5_compact'
@@ -1408,10 +1408,10 @@ export default function VentesCaissePage({
                     : 'max-w-md'
             }`}
           >
-            <div className="no-print mb-4 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+            <div className="no-print mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   Vente enregistrée · {derniereVente.numeroFacture}
                 </h3>
               </div>

@@ -240,10 +240,10 @@ export default function HistoriqueVentesPage({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Barre de recherche et filtres */}
-      <section className="no-print space-y-3 rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 dark:border-slate-800 dark:bg-slate-900">
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12">
+      <section className="no-print space-y-2 rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-12">
           <div className="relative md:col-span-4">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
             <input
@@ -254,7 +254,7 @@ export default function HistoriqueVentesPage({
                 setPageActuelle(1);
               }}
               placeholder="N° facture, client, téléphone, vendeur..."
-              className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-11 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
+              className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
             />
             <button
               type="button"
@@ -278,7 +278,7 @@ export default function HistoriqueVentesPage({
                 setPageActuelle(1);
               }}
               aria-label="Filtrer par type de règlement"
-              className="h-10 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-blue-600 focus:outline-none sm:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
               <option value="tous">Comptant &amp; Crédit</option>
               <option value="comptant">Comptant uniquement</option>
@@ -292,7 +292,7 @@ export default function HistoriqueVentesPage({
                 setPageActuelle(1);
               }}
               aria-label="Filtrer par mode de paiement"
-              className="h-10 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-blue-600 focus:outline-none sm:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
               <option value="tous">Tous modes</option>
               <option value="Especes">Espèces</option>
@@ -312,7 +312,7 @@ export default function HistoriqueVentesPage({
               }}
               aria-label="Date de début"
               title="À partir du"
-              className="h-10 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             />
             <div className="flex gap-1.5">
               <input
@@ -324,7 +324,7 @@ export default function HistoriqueVentesPage({
                 }}
                 aria-label="Date de fin"
                 title="Jusqu'au"
-                className="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               />
               {filtresActifs && (
                 <button
@@ -332,7 +332,7 @@ export default function HistoriqueVentesPage({
                   onClick={reinitialiserFiltres}
                   title="Réinitialiser les filtres"
                   aria-label="Réinitialiser les filtres"
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                 >
                   <RotateCcw className="h-4 w-4" />
                 </button>
@@ -349,16 +349,16 @@ export default function HistoriqueVentesPage({
       </section>
 
       <div className="no-print overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-3.5 sm:px-5 sm:py-4 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 px-3.5 py-2.5 dark:border-slate-800">
           <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
               Historique des factures ({ventesFiltrees.length}
               {filtresActifs ? ` / ${ventes.length}` : ''})
             </h2>
             <p className="font-mono text-xs font-semibold text-slate-500 tabular-nums dark:text-slate-400">
-              CA encaissé : {formatPrix(totalEncaisse, parametres.devise)}
+              Encaissé : {formatPrix(totalEncaisse, parametres.devise)}
               {totalFacture > totalEncaisse &&
-                ` · Total facturé : ${formatPrix(totalFacture, parametres.devise)}`}
+                ` · Facturé : ${formatPrix(totalFacture, parametres.devise)}`}
             </p>
           </div>
 
@@ -366,10 +366,10 @@ export default function HistoriqueVentesPage({
             <button
               type="button"
               onClick={() => setCibleSuppression('tout')}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-red-600 px-2.5 text-xs font-semibold text-white hover:bg-red-700"
             >
-              <Trash2 className="h-4 w-4" />
-              Supprimer le chiffre d&apos;affaires
+              <Trash2 className="h-3.5 w-3.5" />
+              Supprimer CA
             </button>
           )}
         </div>
@@ -377,17 +377,15 @@ export default function HistoriqueVentesPage({
         {/* Vue cartes mobile (< md) */}
         <div className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
           {ventesPage.length === 0 ? (
-            <p className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-              {ventes.length === 0
-                ? 'Aucune vente enregistrée pour le moment.'
-                : 'Aucune facture ne correspond à votre recherche ou aux filtres.'}
+            <p className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+              {ventes.length === 0 ? 'Aucune vente enregistrée.' : 'Aucune facture trouvée.'}
             </p>
           ) : (
             ventesPage.map((v) => {
               const paye = v.estCredit ? Math.min(v.total, v.montantPaye ?? 0) : v.total;
               const reste = Math.max(0, v.total - paye);
               return (
-                <div key={v.id} className="space-y-2.5 p-4">
+                <div key={v.id} className="space-y-2 p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -473,22 +471,20 @@ export default function HistoriqueVentesPage({
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="bg-[#0D357A] text-xs font-semibold text-white dark:bg-slate-800 dark:text-slate-100">
-                <th className="px-4 py-3">N° Facture</th>
-                <th className="px-4 py-3">Date</th>
-                <th className="px-4 py-3">Client / Vendeur</th>
-                <th className="px-4 py-3">Paiement</th>
-                <th className="px-4 py-3 text-right">Articles</th>
-                <th className="px-4 py-3 text-right">Total</th>
-                <th className="px-4 py-3 text-center">Actions</th>
+                <th className="px-3 py-2">N° Facture</th>
+                <th className="px-3 py-2">Date</th>
+                <th className="px-3 py-2">Client / Vendeur</th>
+                <th className="px-3 py-2">Paiement</th>
+                <th className="px-3 py-2 text-right">Articles</th>
+                <th className="px-3 py-2 text-right">Total</th>
+                <th className="px-3 py-2 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {ventesPage.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-                    {ventes.length === 0
-                      ? 'Aucune vente enregistrée pour le moment.'
-                      : 'Aucune facture ne correspond à votre recherche ou aux filtres.'}
+                  <td colSpan={7} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                    {ventes.length === 0 ? 'Aucune vente enregistrée.' : 'Aucune facture trouvée.'}
                   </td>
                 </tr>
               ) : (
@@ -497,7 +493,7 @@ export default function HistoriqueVentesPage({
                   const reste = Math.max(0, v.total - paye);
                   return (
                     <tr key={v.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                      <td className="px-4 py-3 font-mono text-xs font-semibold text-blue-700 dark:text-blue-400">
+                      <td className="px-3 py-2 font-mono text-xs font-semibold text-blue-700 dark:text-blue-400">
                         <div>{v.numeroFacture}</div>
                         {v.estCredit && (
                           <span
@@ -511,17 +507,17 @@ export default function HistoriqueVentesPage({
                           </span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-600 dark:text-slate-400">
+                      <td className="whitespace-nowrap px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
                         {formatDateHeure(v.date)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2">
                         <div className="font-medium text-slate-900 dark:text-slate-100">{v.clientNom}</div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400">
                           {v.clientTelephone ? `${v.clientTelephone} · ` : ''}
-                          {v.vendeur ? `Vendeur : @${v.vendeur}` : ''}
+                          {v.vendeur ? `@${v.vendeur}` : ''}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">
+                      <td className="px-3 py-2 text-xs text-slate-700 dark:text-slate-300">
                         <div>
                           {v.estCredit
                             ? reste > 0
@@ -535,13 +531,13 @@ export default function HistoriqueVentesPage({
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono text-slate-700 tabular-nums dark:text-slate-300">
+                      <td className="px-3 py-2 text-right font-mono text-slate-700 tabular-nums dark:text-slate-300">
                         {v.lignes.reduce((s, l) => s + l.quantite, 0)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-bold text-slate-900 tabular-nums dark:text-slate-100">
+                      <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-bold text-slate-900 tabular-nums dark:text-slate-100">
                         {formatPrix(v.total, parametres.devise)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-2">
                         <div className="flex items-center justify-center gap-1.5">
                           <a
                             href={getLienWhatsAppRecu(v)}
@@ -636,7 +632,7 @@ export default function HistoriqueVentesPage({
       {venteSelectionnee && (
         <div className="print-container fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-slate-900/50 p-4 dark:bg-slate-950/75">
           <div
-            className={`print-sheet max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-xl sm:p-6 dark:border dark:border-slate-800 dark:bg-slate-900 ${
+            className={`print-sheet max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-xl dark:border dark:border-slate-800 dark:bg-slate-900 ${
               formatImpression === 'a4_pro'
                 ? 'max-w-3xl'
                 : formatImpression === 'a5_compact'
@@ -646,8 +642,8 @@ export default function HistoriqueVentesPage({
                     : 'max-w-md'
             }`}
           >
-            <div className="no-print mb-4 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            <div className="no-print mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 Facture {venteSelectionnee.numeroFacture}
               </h3>
               <button

@@ -90,11 +90,11 @@ export default function CategoriesPage({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
       {/* Formulaire d'ajout / modification */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 lg:col-span-1">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+      <section className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 lg:col-span-1">
+        <div className="mb-2.5 flex items-center justify-between">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
             {categorieEnEdition ? 'Modifier la catégorie' : 'Nouvelle catégorie'}
           </h2>
           {categorieEnEdition && (
@@ -108,16 +108,16 @@ export default function CategoriesPage({
           )}
         </div>
 
-        <form onSubmit={soumettre} className="space-y-4">
+        <form onSubmit={soumettre} className="space-y-3">
           {messageErreur && (
-            <div className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:border dark:border-red-800/70 dark:bg-red-950/40 dark:text-red-300">
+            <div className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 dark:border dark:border-red-800/70 dark:bg-red-950/40 dark:text-red-300">
               {messageErreur}
             </div>
           )}
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Nom de la catégorie *
+              Nom *
             </label>
             <input
               type="text"
@@ -125,7 +125,7 @@ export default function CategoriesPage({
               value={nom}
               onChange={(e) => setNom(e.target.value)}
               placeholder="Ex: Jus naturels"
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
 
@@ -134,18 +134,18 @@ export default function CategoriesPage({
               Description
             </label>
             <textarea
-              rows={3}
+              rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Ex: Jus frais, nectars, boissons gazeuses, eaux..."
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+              placeholder="Optionnel"
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
 
           <div className="flex gap-2">
             <button
               type="submit"
-              className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-3.5 text-xs font-semibold text-white hover:bg-blue-800 sm:text-sm"
+              className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white hover:bg-blue-800"
             >
               <Plus className="h-4 w-4" />
               {categorieEnEdition ? 'Mettre à jour' : 'Ajouter'}
@@ -154,7 +154,7 @@ export default function CategoriesPage({
               <button
                 type="button"
                 onClick={annulerEdition}
-                className="h-9 rounded-lg border border-slate-200 px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 sm:text-sm"
+                className="h-9 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 Annuler
               </button>
@@ -165,29 +165,31 @@ export default function CategoriesPage({
 
       {/* Liste des catégories */}
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
-        <div className="border-b border-slate-200 px-4 py-3.5 dark:border-slate-800 sm:px-5 sm:py-4">
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-            Liste des catégories ({categories.length})
+        <div className="border-b border-slate-200 px-3.5 py-2.5 dark:border-slate-800">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            Catégories ({categories.length})
           </h2>
         </div>
 
         {/* Vue cartes mobile (< md) */}
         <div className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
           {categories.length === 0 ? (
-            <p className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
-              Aucune catégorie enregistrée.
+            <p className="px-3 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+              Aucune catégorie.
             </p>
           ) : (
             categories.map((cat) => (
-              <div key={cat.id} className="flex items-center justify-between gap-3 p-4">
+              <div key={cat.id} className="flex items-center justify-between gap-2 px-3 py-2.5">
                 <div className="min-w-0">
                   <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     {cat.nom}
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    {cat.description || '—'}
-                  </div>
-                  <div className="mt-1 font-mono text-xs font-semibold text-blue-700 tabular-nums dark:text-blue-400">
+                  {cat.description && (
+                    <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                      {cat.description}
+                    </div>
+                  )}
+                  <div className="font-mono text-[11px] font-semibold text-blue-700 tabular-nums dark:text-blue-400">
                     {compterProduits(cat.id)} produit(s)
                   </div>
                 </div>
@@ -195,18 +197,18 @@ export default function CategoriesPage({
                   <button
                     type="button"
                     onClick={() => demarrerEdition(cat)}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
                     aria-label={`Modifier ${cat.nom}`}
                   >
-                    <Pencil className="h-4 w-4" />
+                    <Pencil className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => tenterSuppression(cat)}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-600 text-white hover:bg-red-700"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-600 text-white hover:bg-red-700"
                     aria-label={`Supprimer ${cat.nom}`}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
@@ -215,53 +217,53 @@ export default function CategoriesPage({
         </div>
 
         <div className="hidden overflow-x-auto md:block">
-          <table className="w-full border-collapse text-left text-sm">
+          <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="bg-[#0D357A] text-xs font-semibold text-white dark:bg-slate-800 dark:text-slate-100">
-                <th className="px-4 py-3">Nom</th>
-                <th className="px-4 py-3">Description</th>
-                <th className="px-4 py-3 text-right">Produits</th>
-                <th className="px-4 py-3 text-center">Actions</th>
+                <th className="px-3 py-2">Nom</th>
+                <th className="px-3 py-2">Description</th>
+                <th className="px-3 py-2 text-right">Produits</th>
+                <th className="px-3 py-2 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {categories.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
-                    Aucune catégorie enregistrée.
+                  <td colSpan={4} className="px-3 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                    Aucune catégorie.
                   </td>
                 </tr>
               ) : (
                 categories.map((cat) => (
                   <tr key={cat.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                    <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">
+                    <td className="px-3 py-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
                       {cat.nom}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400">
+                    <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
                       {cat.description || '—'}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono font-semibold text-slate-800 tabular-nums dark:text-slate-200">
+                    <td className="px-3 py-2 text-right font-mono font-semibold text-slate-800 tabular-nums dark:text-slate-200">
                       {compterProduits(cat.id)}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2">
                       <div className="flex items-center justify-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => demarrerEdition(cat)}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white hover:bg-indigo-700"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-indigo-600 text-white hover:bg-indigo-700"
                           title="Modifier"
                           aria-label={`Modifier ${cat.nom}`}
                         >
-                          <Pencil className="h-4 w-4" />
+                          <Pencil className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => tenterSuppression(cat)}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-red-600 text-white hover:bg-red-700"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-red-600 text-white hover:bg-red-700"
                           title="Supprimer"
                           aria-label={`Supprimer ${cat.nom}`}
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </td>

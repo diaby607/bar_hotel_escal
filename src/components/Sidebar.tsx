@@ -84,56 +84,53 @@ export default function Sidebar({
       >
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {/* En-tête de la marque */}
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-5 dark:border-slate-800">
-            <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between border-b border-slate-200 px-3.5 py-3 dark:border-slate-800">
+            <div className="flex items-center gap-2.5">
               <img
                 src={parametres.logoDataUrl || '/pwa-192x192.png'}
                 alt={`Logo ${parametres.nomBoutique}`}
                 referrerPolicy="no-referrer"
-                className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 bg-slate-50 object-contain dark:border-slate-700 dark:bg-slate-800"
+                className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 bg-slate-50 object-contain dark:border-slate-700 dark:bg-slate-800"
               />
               <div className="min-w-0">
-                <div className="truncate text-lg font-bold tracking-tight text-slate-950 dark:text-white">
+                <div className="truncate text-base font-bold tracking-tight text-slate-950 dark:text-white">
                   {parametres.nomBoutique}
-                </div>
-                <div className="truncate text-xs font-medium text-slate-600 dark:text-slate-300">
-                  {parametres.sousTitre}
                 </div>
               </div>
             </div>
             <button
               type="button"
               onClick={onFermerMobile}
-              className="rounded-lg p-1.5 text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white lg:hidden"
+              className="rounded-lg p-1 text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white lg:hidden"
               aria-label="Fermer le menu"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
             {onBasculerMasqueDesktop && (
               <button
                 type="button"
                 onClick={onBasculerMasqueDesktop}
-                className="hidden rounded-lg p-1.5 text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white lg:inline-flex"
+                className="hidden rounded-lg p-1 text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white lg:inline-flex"
                 title="Masquer le menu"
                 aria-label="Masquer le menu"
               >
-                <PanelLeftClose className="h-5 w-5" />
+                <PanelLeftClose className="h-4 w-4" />
               </button>
             )}
           </div>
 
           {/* Sélecteur de thème juste sous le logo / en-tête */}
-          <div className="border-b border-slate-200 px-3 py-2.5 dark:border-slate-800">
+          <div className="border-b border-slate-200 px-2.5 py-2 dark:border-slate-800">
             <div
               role="group"
               aria-label="Thème d'affichage"
-              className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800"
+              className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800"
             >
               <button
                 type="button"
                 onClick={() => onChangerTheme('clair')}
                 aria-pressed={!estThemeSombre}
-                className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold transition-colors ${
                   !estThemeSombre
                     ? 'bg-white text-slate-950 shadow-sm'
                     : 'text-slate-700 hover:bg-slate-200 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white'
@@ -146,7 +143,7 @@ export default function Sidebar({
                 type="button"
                 onClick={() => onChangerTheme('sombre')}
                 aria-pressed={estThemeSombre}
-                className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex h-7 items-center justify-center gap-1 rounded-md px-2 text-xs font-semibold transition-colors ${
                   estThemeSombre
                     ? 'bg-[#0A3072] text-white shadow-sm'
                     : 'text-slate-700 hover:bg-slate-200 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white'
@@ -159,7 +156,7 @@ export default function Sidebar({
           </div>
 
           {/* Menu principal filtré selon le rôle */}
-          <nav className="space-y-1 px-3 py-3" aria-label="Navigation principale">
+          <nav className="space-y-0.5 px-2.5 py-2" aria-label="Navigation principale">
             {menuAutorise.map((item) => {
               const Icone = item.icone;
               const estActif =
@@ -170,7 +167,7 @@ export default function Sidebar({
                   key={item.id}
                   type="button"
                   onClick={() => selectionner(item.id)}
-                  className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors whitespace-nowrap ${
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors whitespace-nowrap ${
                     estActif
                       ? 'bg-[#0A3072] font-semibold text-white shadow-sm dark:bg-orange-500 dark:text-white'
                       : 'font-semibold text-slate-950 hover:bg-slate-100 dark:text-slate-100 dark:hover:bg-slate-800'

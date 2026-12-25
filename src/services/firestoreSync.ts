@@ -70,7 +70,10 @@ export interface EmailAutorise {
   addedBy: string;
 }
 
+export type StatutAccesBoutique = 'autorise' | 'refuse' | 'erreur_reseau';
+
 export interface AccesBoutique {
+  statut: StatutAccesBoutique;
   autorise: boolean;
   role: RoleUtilisateur;
   nom: string;
@@ -80,6 +83,16 @@ export interface AccesBoutique {
 const VALID_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 const MAX_ARRAY_ITEMS = 100;
 const MAX_BATCH_OPS = 400;
+
+function estErreurPermission(error: unknown): boolean {
+  const code = (error as { code?: string })?.code ?? '';
+  const msg = error instanceof Error ? error.message : String(error);
+  return (
+    code === 'permission-denied' ||
+    msg.includes('Missing or insufficient permissions') ||
+    msg.includes('PERMISSION_DENIED')
+  );
+}
 
 function safeId(raw: string): string {
   const cleaned = raw.trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
@@ -121,15 +134,17 @@ export async function hashEmailId(email: string): Promise<string> {
 
 /**
  * Vérifie si un utilisateur Google vérifié est autorisé à accéder à la boutique partagée.
+ * Ne renvoie jamais "refuse" sur une simple coupure réseau afin de ne pas déconnecter un appareil hors ligne.
  */
 export async function verifierAccesBoutique(user: User): Promise<AccesBoutique> {
   const email = user.email?.trim().toLowerCase() ?? '';
   if (!user.emailVerified || !email) {
-    return { autorise: false, role: 'caissier', nom: '', isShopAdmin: false };
+    return { statut: 'refuse', autorise: false, role: 'caissier', nom: '', isShopAdmin: false };
   }
 
   if (email === ADMIN_EMAIL) {
     return {
+      statut: 'autorise',
       autorise: true,
       role: 'super_admin',
       nom: user.displayName?.trim() || 'Admin',
@@ -141,14 +156,23 @@ export async function verifierAccesBoutique(user: User): Promise<AccesBoutique> 
     const adminDoc = await getDoc(doc(db, 'admins', user.uid));
     if (adminDoc.exists()) {
       return {
+        statut: 'autorise',
         autorise: true,
         role: 'super_admin',
         nom: user.displayName?.trim() || 'Admin',
         isShopAdmin: true,
       };
     }
-  } catch {
-    // Non-admin global
+  } catch (error) {
+    if (!estErreurPermission(error)) {
+      return {
+        statut: 'erreur_reseau',
+        autorise: false,
+        role: 'caissier',
+        nom: '',
+        isShopAdmin: false,
+      };
+    }
   }
 
   const emailHash = await hashEmailId(email);
@@ -156,7 +180,7 @@ export async function verifierAccesBoutique(user: User): Promise<AccesBoutique> 
   try {
     const snap = await getDoc(doc(db, 'shops', SHOP_ID, 'authorizedEmails', emailHash));
     if (!snap.exists()) {
-      return { autorise: false, role: 'caissier', nom: '', isShopAdmin: false };
+      return { statut: 'refuse', autorise: false, role: 'caissier', nom: '', isShopAdmin: false };
     }
     const data = snap.data() as { role?: RoleAssignable; nom?: string };
     const role: RoleAssignable =
@@ -164,6 +188,7 @@ export async function verifierAccesBoutique(user: User): Promise<AccesBoutique> 
         ? data.role
         : 'caissier';
     return {
+      statut: 'autorise',
       autorise: true,
       role,
       nom: data.nom?.trim() || user.displayName?.trim() || email,
@@ -171,7 +196,16 @@ export async function verifierAccesBoutique(user: User): Promise<AccesBoutique> 
     };
   } catch (error) {
     console.warn('Vérification accès boutique:', path, error);
-    return { autorise: false, role: 'caissier', nom: '', isShopAdmin: false };
+    if (estErreurPermission(error)) {
+      return { statut: 'refuse', autorise: false, role: 'caissier', nom: '', isShopAdmin: false };
+    }
+    return {
+      statut: 'erreur_reseau',
+      autorise: false,
+      role: 'caissier',
+      nom: '',
+      isShopAdmin: false,
+    };
   }
 }
 
@@ -372,13 +406,22 @@ function sanitizeParametresPublics(p: ParametresBoutique) {
 // Initial cloud check & one-time seeding (never called inside onSnapshot)
 // -----------------------------------------------------------------------------
 
-export async function boutiqueCloudExiste(): Promise<boolean> {
+export type EtatBoutiqueCloud = 'absente' | 'incomplete' | 'prete' | 'erreur';
+
+export async function etatBoutiqueCloud(): Promise<EtatBoutiqueCloud> {
   try {
     const snap = await getDoc(shopRef());
-    return snap.exists();
+    if (!snap.exists()) return 'absente';
+    const data = snap.data() as { seeded?: boolean };
+    return data.seeded === true ? 'prete' : 'incomplete';
   } catch {
-    return false;
+    return 'erreur';
   }
+}
+
+export async function boutiqueCloudExiste(): Promise<boolean> {
+  const etat = await etatBoutiqueCloud();
+  return etat === 'prete';
 }
 
 async function committerEnLots(
@@ -437,18 +480,22 @@ export async function initialiserBoutiqueCloud(user: User, baseLocale: BaseDonne
   const path = `shops/${SHOP_ID}`;
   try {
     const snap = await getDoc(shopRef());
-    if (snap.exists()) {
+    const data = snap.exists() ? (snap.data() as { seeded?: boolean }) : null;
+    if (snap.exists() && data?.seeded === true) {
       return;
     }
 
-    await setDoc(shopRef(), {
-      shopId: SHOP_ID,
-      name: nonEmptyTrunc(baseLocale.parametres.nomBoutique, 'FLASH-SHOP', 120),
-      ownerId: user.uid,
-      seeded: true,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+    const nomBoutique = nonEmptyTrunc(baseLocale.parametres.nomBoutique, 'FLASH-SHOP', 120);
+    if (!snap.exists()) {
+      await setDoc(shopRef(), {
+        shopId: SHOP_ID,
+        name: nomBoutique,
+        ownerId: user.uid,
+        seeded: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
 
     const ops = construireOperationsBase({
       ...baseLocale,
@@ -461,6 +508,11 @@ export async function initialiserBoutiqueCloud(user: User, baseLocale: BaseDonne
       utilisateurs: baseLocale.utilisateurs.slice(0, 50),
     });
     await committerEnLots(ops, 20);
+    await updateDoc(shopRef(), {
+      name: nomBoutique,
+      seeded: true,
+      updatedAt: serverTimestamp(),
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -469,21 +521,33 @@ export async function initialiserBoutiqueCloud(user: User, baseLocale: BaseDonne
 export async function pousserBaseVersCloud(base: BaseDonnees, user?: User | null): Promise<void> {
   const path = `shops/${SHOP_ID}`;
   try {
-    if (user) {
-      const snap = await getDoc(shopRef());
-      if (!snap.exists()) {
-        await setDoc(shopRef(), {
-          shopId: SHOP_ID,
-          name: nonEmptyTrunc(base.parametres.nomBoutique, 'FLASH-SHOP', 120),
-          ownerId: user.uid,
-          seeded: true,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
+    const nomBoutique = nonEmptyTrunc(base.parametres.nomBoutique, 'FLASH-SHOP', 120);
+    let shopExiste = false;
+    let dejaSeeded = false;
+    const snap = await getDoc(shopRef());
+    if (snap.exists()) {
+      shopExiste = true;
+      dejaSeeded = (snap.data() as { seeded?: boolean }).seeded === true;
+    } else if (user) {
+      await setDoc(shopRef(), {
+        shopId: SHOP_ID,
+        name: nomBoutique,
+        ownerId: user.uid,
+        seeded: false,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      shopExiste = true;
     }
     const ops = construireOperationsBase(base);
     await committerEnLots(ops, 20);
+    if (shopExiste && !dejaSeeded) {
+      await updateDoc(shopRef(), {
+        name: nomBoutique,
+        seeded: true,
+        updatedAt: serverTimestamp(),
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }

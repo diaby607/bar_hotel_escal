@@ -309,7 +309,7 @@ export default function ConnexionPage({
                 </button>
                 <div className="flex items-center gap-3 text-[11px] font-medium text-blue-200/80">
                   <span className="h-px flex-1 bg-blue-300/25" />
-                  <span>ou compte local</span>
+                  <span>ou compte local (hors sync)</span>
                   <span className="h-px flex-1 bg-blue-300/25" />
                 </div>
               </div>
@@ -332,7 +332,6 @@ export default function ConnexionPage({
                   id="login-username"
                   type="text"
                   required
-                  autoFocus
                   autoCapitalize="none"
                   autoCorrect="off"
                   autoComplete="username"

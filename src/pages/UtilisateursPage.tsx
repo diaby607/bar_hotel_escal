@@ -145,32 +145,32 @@ export default function UtilisateursPage({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div>
         <button
           type="button"
           onClick={onRetourParametres}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
         >
-          <ArrowLeft className="h-4 w-4 shrink-0" />
+          <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
           <span>Retour aux paramètres</span>
         </button>
       </div>
 
       {messageSucces && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300">
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           {messageSucces}
         </div>
       )}
 
       {/* Formulaire de création / modification des utilisateurs */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-slate-800">
+      <section className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:p-4">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <UserPlus className="h-4 w-4 text-[#0A3072] dark:text-blue-400" />
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
-              Gestion des utilisateurs et rôles
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Utilisateurs &amp; rôles
             </h2>
           </div>
           {userEnEdition && (
@@ -285,29 +285,23 @@ export default function UtilisateursPage({
               </button>
             </div>
           </div>
-
-          <p className="text-[11px] leading-snug text-slate-500 dark:text-slate-400">
-            <strong>Admin :</strong> accès complet · <strong>Comptable :</strong> bord, historique,
-            dépenses, rapports · <strong>Caissier :</strong> caisse, lecture produits.
-          </p>
         </form>
       </section>
 
       {/* Liste des utilisateurs */}
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800 sm:px-5">
+        <div className="flex items-center justify-between border-b border-slate-100 px-3.5 py-2.5 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <Users className="h-4 w-4 text-[#0A3072] dark:text-blue-400" />
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
-              Liste des utilisateurs ({utilisateurs.length})
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Utilisateurs ({utilisateurs.length})
             </h2>
           </div>
         </div>
 
         {utilisateurs.length === 0 ? (
-          <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
-            Aucun utilisateur secondaire créé pour le moment. Utilisez le formulaire ci-dessus pour
-            ajouter un comptable, un caissier ou un administrateur.
+          <div className="p-4 text-center text-xs text-slate-500 dark:text-slate-400">
+            Aucun utilisateur secondaire.
           </div>
         ) : (
           <>
@@ -316,7 +310,7 @@ export default function UtilisateursPage({
               {utilisateurs.map((u) => {
                 const visible = !!mdpVisibles[u.id];
                 return (
-                  <div key={u.id} className="flex items-center justify-between gap-2 p-3.5">
+                  <div key={u.id} className="flex items-center justify-between gap-2 px-3 py-2.5">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -373,10 +367,10 @@ export default function UtilisateursPage({
               <table className="w-full border-collapse text-left text-xs sm:text-sm">
                 <thead>
                   <tr className="bg-[#0D357A] text-xs font-semibold text-white dark:bg-slate-800 dark:text-slate-100">
-                    <th className="px-4 py-2.5">Utilisateur</th>
-                    <th className="px-4 py-2.5">Rôle</th>
-                    <th className="px-4 py-2.5">Mot de passe</th>
-                    <th className="px-4 py-2.5 text-center">Actions</th>
+                    <th className="px-3 py-2">Utilisateur</th>
+                    <th className="px-3 py-2">Rôle</th>
+                    <th className="px-3 py-2">Mot de passe</th>
+                    <th className="px-3 py-2 text-center">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -384,17 +378,17 @@ export default function UtilisateursPage({
                     const visible = !!mdpVisibles[u.id];
                     return (
                       <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                        <td className="px-4 py-2.5">
-                          <div className="font-mono text-xs font-semibold text-slate-900 dark:text-slate-100 sm:text-sm">
+                        <td className="px-3 py-2">
+                          <div className="font-mono text-xs font-semibold text-slate-900 dark:text-slate-100">
                             @{u.nomUtilisateur || u.nom}
                           </div>
                         </td>
-                        <td className="px-4 py-2.5">
+                        <td className="px-3 py-2">
                           <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
                             {LIBELLES_ROLE[u.role]}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-xs text-slate-700 dark:text-slate-300">
+                        <td className="px-3 py-2 font-mono text-xs text-slate-700 dark:text-slate-300">
                           <div className="flex items-center gap-1.5">
                             <span>{visible ? u.motDePasse : '••••••'}</span>
                             <button
@@ -416,7 +410,7 @@ export default function UtilisateursPage({
                             </button>
                           </div>
                         </td>
-                        <td className="px-4 py-2.5">
+                        <td className="px-3 py-2">
                           <div className="flex items-center justify-center gap-1.5">
                             <button
                               type="button"
@@ -450,15 +444,11 @@ export default function UtilisateursPage({
 
       {/* Accès Google temps réel multi-appareils */}
       {cloudActif && onAjouterEmailAutorise && onSupprimerEmailAutorise && (
-        <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-          <div className="mb-3 border-b border-slate-100 pb-2.5 dark:border-slate-800">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
-              Comptes Google autorisés (synchro temps réel)
+        <section className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:p-4">
+          <div className="mb-2.5 border-b border-slate-100 pb-2 dark:border-slate-800">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Comptes Google autorisés
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Ajoutez l&apos;adresse Google d&apos;un employé pour qu&apos;il voie et modifie les
-              mêmes données en direct depuis son appareil.
-            </p>
           </div>
 
           <form

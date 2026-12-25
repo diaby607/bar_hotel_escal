@@ -173,33 +173,27 @@ export default function DepensesPage({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Synthèse de trésorerie : ce qu'on a vs ce qu'on a déjà dépensé */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+    <div className="space-y-3">
+      {/* Synthèse de trésorerie */}
+      <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Recettes encaissées</span>
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Recettes</span>
             <TrendingUp className="h-4 w-4 text-blue-600 dark:text-blue-400" />
           </div>
-          <div className="mt-1 font-mono text-lg font-bold text-slate-900 tabular-nums dark:text-slate-100">
+          <div className="mt-0.5 font-mono text-base font-bold text-slate-900 tabular-nums sm:text-lg dark:text-slate-100">
             {formatPrix(tresorerie.totalEncaisse, devise)}
-          </div>
-          <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-            Ventes comptant &amp; remboursements reçus
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Fond de caisse / Apports</span>
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Apports</span>
             <Banknote className="h-4 w-4 text-[#0A3072] dark:text-blue-400" />
           </div>
-          <div className="mt-1 font-mono text-lg font-bold text-[#0A3072] tabular-nums dark:text-blue-400">
-            {formatPrix(tresorerie.totalApports, devise)}
-          </div>
-          <div className="mt-1 flex items-center justify-between gap-2">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              {apportsCaisse.length} apport(s)
+          <div className="mt-0.5 flex items-center justify-between gap-2">
+            <span className="font-mono text-base font-bold text-[#0A3072] tabular-nums sm:text-lg dark:text-blue-400">
+              {formatPrix(tresorerie.totalApports, devise)}
             </span>
             <button
               type="button"
@@ -207,29 +201,26 @@ export default function DepensesPage({
                 setErreurApport('');
                 setModalApportOuverte(true);
               }}
-              className="inline-flex h-7 items-center gap-1 rounded-md bg-blue-50 px-2.5 text-xs font-semibold text-[#0A3072] hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
+              className="inline-flex h-6 items-center gap-0.5 rounded-md bg-blue-50 px-2 text-[11px] font-semibold text-[#0A3072] hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3 w-3" />
               Ajouter
             </button>
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+        <div className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Total des dépenses</span>
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Dépenses</span>
             <TrendingDown className="h-4 w-4 text-orange-600 dark:text-orange-400" />
           </div>
-          <div className="mt-1 font-mono text-lg font-bold text-orange-600 tabular-nums dark:text-orange-400">
+          <div className="mt-0.5 font-mono text-base font-bold text-orange-600 tabular-nums sm:text-lg dark:text-orange-400">
             {formatPrix(totalDepenses, devise)}
-          </div>
-          <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-            {depenses.length} dépense(s) enregistrée(s)
           </div>
         </div>
 
         <div
-          className={`rounded-xl border px-4 py-3 ${
+          className={`rounded-xl border px-3 py-2.5 ${
             tresorerie.soldeDisponible <= 0
               ? 'border-red-200 bg-red-50/70 dark:border-red-900/50 dark:bg-red-950/40'
               : 'border-emerald-200 bg-emerald-50/60 dark:border-emerald-900/50 dark:bg-emerald-950/30'
@@ -243,7 +234,7 @@ export default function DepensesPage({
                   : 'text-emerald-800 dark:text-emerald-300'
               }`}
             >
-              Solde disponible (Caisse)
+              Solde caisse
             </span>
             <Wallet
               className={`h-4 w-4 ${
@@ -254,7 +245,7 @@ export default function DepensesPage({
             />
           </div>
           <div
-            className={`mt-1 font-mono text-lg font-bold tabular-nums ${
+            className={`mt-0.5 font-mono text-base font-bold tabular-nums sm:text-lg ${
               tresorerie.soldeDisponible <= 0
                 ? 'text-red-700 dark:text-red-400'
                 : 'text-emerald-700 dark:text-emerald-400'
@@ -262,20 +253,17 @@ export default function DepensesPage({
           >
             {formatPrix(tresorerie.soldeDisponible, devise)}
           </div>
-          <div className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
-            Montant maximum autorisé par dépense
-          </div>
         </div>
       </div>
 
       {/* Formulaire compact de saisie d'une dépense */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-slate-900 sm:text-base dark:text-slate-100">
-            Enregistrer une dépense
+      <section className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            Nouvelle dépense
           </h2>
           <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            Max autorisé :{' '}
+            Max :{' '}
             <span
               className={`font-mono font-bold ${
                 tresorerie.soldeDisponible <= 0
@@ -378,8 +366,8 @@ export default function DepensesPage({
       </section>
 
       {/* Filtres des dépenses */}
-      <section className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12">
+      <section className="rounded-xl border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-12">
           <div className="relative md:col-span-5">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
             <input
@@ -586,25 +574,25 @@ export default function DepensesPage({
 
       {/* Modale d'ajout d'un fond de caisse / apport */}
       {modalApportOuverte && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-slate-900/50 p-4 dark:bg-slate-950/75">
-          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-xl sm:p-6 dark:border dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-slate-900/50 p-3 dark:bg-slate-950/75">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-xl dark:border dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
               <div className="flex items-center gap-2">
-                <Banknote className="h-5 w-5 text-[#0A3072] dark:text-blue-400" />
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  Ajouter un fond de caisse / apport
+                <Banknote className="h-4 w-4 text-[#0A3072] dark:text-blue-400" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  Ajouter un apport
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setModalApportOuverte(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={soumettreApport} className="space-y-4">
+            <form onSubmit={soumettreApport} className="space-y-3">
               {erreurApport && (
                 <div className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:border dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
                   {erreurApport}

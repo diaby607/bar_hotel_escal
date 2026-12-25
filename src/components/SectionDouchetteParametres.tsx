@@ -133,20 +133,15 @@ export default function SectionDouchetteParametres({
   };
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5">
-      <div className="mb-3 flex flex-col gap-3 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#0A3072] dark:bg-blue-950/60 dark:text-blue-400">
-            <ScanBarcode className="h-5 w-5" />
+    <section className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:p-4">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-slate-800">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#0A3072] dark:bg-blue-950/60 dark:text-blue-400">
+            <ScanBarcode className="h-4 w-4" />
           </div>
-          <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
-              Lecteur / Douchette QR &amp; Codes-barres
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Compatible douchettes USB, Bluetooth et 2,4 GHz en mode clavier (HID) — sans pilote.
-            </p>
-          </div>
+          <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            Douchette QR &amp; Codes-barres
+          </h2>
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-center">
@@ -196,10 +191,10 @@ export default function SectionDouchetteParametres({
       </div>
 
       {/* Réglages matériels */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <div>
-          <div className="mb-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-            Disposition clavier de la douchette
+          <div className="mb-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+            Disposition clavier
           </div>
           <div className="space-y-1.5">
             {OPTIONS_CLAVIER_DOUCHETTE.map((opt) => {
@@ -223,13 +218,6 @@ export default function SectionDouchetteParametres({
                   }`}
                 >
                   <div className="text-xs font-semibold">{opt.label}</div>
-                  <div
-                    className={`text-[11px] ${
-                      actif ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'
-                    }`}
-                  >
-                    {opt.detail}
-                  </div>
                 </button>
               );
             })}
@@ -306,16 +294,10 @@ export default function SectionDouchetteParametres({
       </div>
 
       {/* Zone de test en direct */}
-      <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-700 dark:bg-slate-800/50">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
-              Tester mon appareil en direct
-            </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Branchez votre douchette USB / Bluetooth, activez le mode test puis scannez une
-              étiquette QR ou un code-barres.
-            </p>
+      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-700 dark:bg-slate-800/50">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+            Test en direct
           </div>
           <button
             type="button"
@@ -337,24 +319,14 @@ export default function SectionDouchetteParametres({
             }`}
           >
             <ScanBarcode className="h-3.5 w-3.5" />
-            {testActif ? 'Écoute active… (Arrêter)' : 'Démarrer le test'}
+            {testActif ? 'Arrêter' : 'Démarrer le test'}
           </button>
         </div>
 
         {testActif && diagBrut && (
-          <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-[11px] text-blue-950 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-100">
+          <div className="mt-2 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] text-blue-950 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-100">
             {diagBrut.nbTouches === 0 ? (
-              <div>
-                <strong>En attente d’un signal de la douchette…</strong> Appuyez maintenant sur la
-                gâchette sur un code-barres.
-                <br />
-                <span className="text-blue-800 dark:text-blue-300">
-                  Si ce message ne change pas : testez la douchette dans le <strong>Bloc-notes</strong>{' '}
-                  Windows. Si rien ne s’écrit, votre douchette est probablement en mode{' '}
-                  <strong>USB-COM (série)</strong> au lieu de <strong>USB-HID (clavier)</strong> :
-                  scannez le code de réglage <em>USB-HID / Clavier</em> sur sa notice papier.
-                </span>
-              </div>
+              <span>En attente du scan… (mode USB-HID requis)</span>
             ) : (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono">
                 <span>
@@ -383,7 +355,7 @@ export default function SectionDouchetteParametres({
           </div>
         )}
 
-        <form onSubmit={soumettreTestManuel} className="mt-3 flex gap-2">
+        <form onSubmit={soumettreTestManuel} className="mt-2 flex gap-2">
           <input
             ref={inputTestRef}
             type="text"
@@ -482,24 +454,6 @@ export default function SectionDouchetteParametres({
           </div>
         )}
       </div>
-
-      {/* Conseils courts de branchement */}
-      <ul className="mt-3 grid grid-cols-1 gap-2 text-[11px] text-slate-500 sm:grid-cols-3 dark:text-slate-400">
-        <li className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/30">
-          <strong className="text-slate-700 dark:text-slate-200">USB / 2,4 GHz :</strong>{' '}
-          Branchez le câble ou le récepteur dongle, la douchette fonctionne immédiatement sans
-          installation.
-        </li>
-        <li className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/30">
-          <strong className="text-slate-700 dark:text-slate-200">Bluetooth :</strong> Jumelez la
-          douchette en mode clavier (HID) et sélectionnez la vitesse « Bluetooth / lent » si besoin.
-        </li>
-        <li className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/30">
-          <strong className="text-slate-700 dark:text-slate-200">QR codes :</strong> Choisissez un
-          lecteur <strong>2D</strong> (imager CMOS) pour lire les QR codes et codes-barres (y
-          compris sur écran).
-        </li>
-      </ul>
     </section>
   );
 }
