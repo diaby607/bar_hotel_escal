@@ -18,6 +18,7 @@ void setPersistence(auth, browserLocalPersistence).catch((err) => {
   console.warn('Persistance Firebase Auth non appliquée:', err);
 });
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export enum OperationType {
   CREATE = 'create',

@@ -888,6 +888,10 @@ export async function fsValiderVente(vente: Vente): Promise<void> {
   const path = `shops/${SHOP_ID}/ventes/${safeId(vente.id)}`;
   try {
     await runTransaction(db, async (tx) => {
+      const vRef = subDoc('ventes', vente.id);
+      const vSnap = await tx.get(vRef);
+      if (vSnap.exists()) return;
+
       const qtes = new Map<string, number>();
       for (const ligne of vente.lignes) {
         qtes.set(ligne.produitId, (qtes.get(ligne.produitId) ?? 0) + ligne.quantite);
@@ -903,7 +907,7 @@ export async function fsValiderVente(vente: Vente): Promise<void> {
         }
       }
 
-      tx.set(subDoc('ventes', vente.id), sanitizeVente(vente));
+      tx.set(vRef, sanitizeVente(vente));
       for (const entry of productEntries) {
         tx.update(entry.ref, {
           stock: entry.newStock,
@@ -987,8 +991,9 @@ export async function fsEnregistrerPaiementCredit(
       const vSnap = await tx.get(vRef);
       if (!vSnap.exists()) return;
       const v = vSnap.data() as Vente;
-      const nouveauPaye = Math.min(Number(v.total ?? 0), Number(v.montantPaye ?? 0) + paiement.montant);
       const list = Array.isArray(v.paiementsCredit) ? [...v.paiementsCredit] : [];
+      if (list.some((item) => item.id === paiement.id)) return;
+      const nouveauPaye = Math.min(Number(v.total ?? 0), Number(v.montantPaye ?? 0) + paiement.montant);
       const cleanPayment: Record<string, unknown> = {
         id: trunc(paiement.id, 128),
         date: trunc(paiement.date, 40),
@@ -1027,6 +1032,10 @@ export async function fsEnregistrerMouvementStock(mouvement: MouvementStock): Pr
   const path = `shops/${SHOP_ID}/mouvementsStock/${safeId(mouvement.id)}`;
   try {
     await runTransaction(db, async (tx) => {
+      const mRef = subDoc('mouvementsStock', mouvement.id);
+      const mSnap = await tx.get(mRef);
+      if (mSnap.exists()) return;
+
       const pRef = subDoc('produits', mouvement.produitId);
       const pSnap = await tx.get(pRef);
       if (pSnap.exists()) {
@@ -1040,7 +1049,7 @@ export async function fsEnregistrerMouvementStock(mouvement: MouvementStock): Pr
           updatedAt: serverTimestamp(),
         });
       }
-      tx.set(subDoc('mouvementsStock', mouvement.id), sanitizeMouvement(mouvement));
+      tx.set(mRef, sanitizeMouvement(mouvement));
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -1054,8 +1063,17 @@ export async function fsEnregistrerMouvementsStockLot(
   const path = `shops/${SHOP_ID}/mouvementsStock`;
   try {
     await runTransaction(db, async (tx) => {
-      const deltas = new Map<string, number>();
+      const nouveaux: MouvementStock[] = [];
       for (const m of mouvements) {
+        const mSnap = await tx.get(subDoc('mouvementsStock', m.id));
+        if (!mSnap.exists()) {
+          nouveaux.push(m);
+        }
+      }
+      if (nouveaux.length === 0) return;
+
+      const deltas = new Map<string, number>();
+      for (const m of nouveaux) {
         const d = m.type === 'entree' ? m.quantite : -m.quantite;
         deltas.set(m.produitId, (deltas.get(m.produitId) ?? 0) + d);
       }
@@ -1073,7 +1091,7 @@ export async function fsEnregistrerMouvementsStockLot(
       for (const u of updates) {
         tx.update(u.ref, { stock: u.newStock, updatedAt: serverTimestamp() });
       }
-      for (const m of mouvements) {
+      for (const m of nouveaux) {
         tx.set(subDoc('mouvementsStock', m.id), sanitizeMouvement(m));
       }
     });
@@ -1188,17 +1206,26 @@ export async function fsAjouterEmailAutorise(
   const emailPropre = email.trim().toLowerCase();
   const emailHash = await hashEmailId(emailPropre);
   const path = `shops/${SHOP_ID}/authorizedEmails/${emailHash}`;
+  const emailRef = doc(db, 'shops', SHOP_ID, 'authorizedEmails', emailHash);
   try {
-    await setDoc(doc(db, 'shops', SHOP_ID, 'authorizedEmails', emailHash), {
-      shopId: SHOP_ID,
-      email: trunc(emailPropre, 160),
-      nom: trunc(nom.trim() || emailPropre, 100),
-      role,
-      addedBy: trunc(addedByUid, 128),
-      createdAt: serverTimestamp(),
-    });
+    const snap = await getDoc(emailRef);
+    if (snap.exists()) {
+      await updateDoc(emailRef, {
+        nom: trunc(nom.trim() || emailPropre, 100),
+        role,
+      });
+    } else {
+      await setDoc(emailRef, {
+        shopId: SHOP_ID,
+        email: trunc(emailPropre, 160),
+        nom: trunc(nom.trim() || emailPropre, 100),
+        role,
+        addedBy: trunc(addedByUid, 128),
+        createdAt: serverTimestamp(),
+      });
+    }
   } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
 

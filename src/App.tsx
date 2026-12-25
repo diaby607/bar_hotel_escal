@@ -33,33 +33,20 @@ import {
 } from './services/database';
 import { verifierDepenseAutorisee } from './services/depenses';
 import {
+  PayloadActionCloud,
+  chargerFileAttenteCloud,
+  collectionsAvecActionsEnAttente,
+  enfilerActionCloud,
+  estErreurReseauTransitoire,
+  executerPayloadCloud,
+  viderFileAttenteCloud,
+} from './services/fileAttenteCloud';
+import {
   EmailAutorise,
   abonnerBoutiqueTempsReel,
   etatBoutiqueCloud,
-  fsAjouterApportCaisse,
-  fsAjouterCategorie,
-  fsAjouterDepense,
   fsAjouterEmailAutorise,
-  fsAjouterProduit,
-  fsAjouterUtilisateur,
-  fsChangerTheme,
-  fsEnregistrerMouvementStock,
-  fsEnregistrerMouvementsStockLot,
-  fsEnregistrerPaiementCredit,
-  fsModifierCategorie,
-  fsModifierEcheanceCredit,
-  fsModifierProduit,
-  fsModifierUtilisateur,
-  fsSauvegarderParametres,
-  fsSupprimerApportCaisse,
-  fsSupprimerCategorie,
-  fsSupprimerChiffreAffaires,
-  fsSupprimerDepense,
   fsSupprimerEmailAutorise,
-  fsSupprimerProduit,
-  fsSupprimerUtilisateur,
-  fsSupprimerVente,
-  fsValiderVente,
   initialiserBoutiqueCloud,
   pousserBaseVersCloud,
   verifierAccesBoutique,
@@ -101,6 +88,13 @@ export default function App() {
   const [googleEnCours, setGoogleEnCours] = useState(false);
   const [googleErreur, setGoogleErreur] = useState('');
   const [emailsAutorises, setEmailsAutorises] = useState<EmailAutorise[]>([]);
+  const [enLigne, setEnLigne] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [actionsEnAttente, setActionsEnAttente] = useState<number>(
+    () => chargerFileAttenteCloud().length
+  );
+  const [syncFileEnCours, setSyncFileEnCours] = useState(false);
   const [menuDesktopMasque, setMenuDesktopMasque] = useState<boolean>(() => {
     try {
       return localStorage.getItem('flash_shop_sidebar_masquee') === '1';
@@ -168,6 +162,137 @@ export default function App() {
   const cloudEstAdminRef = useRef(cloudEstAdmin);
   cloudEstAdminRef.current = cloudEstAdmin;
   const codeMaitreCloudRef = useRef<string | undefined>(undefined);
+  const fileTimerRef = useRef<number | null>(null);
+  const tentativeBackoffRef = useRef<number>(0);
+
+  const annulerTimerFile = () => {
+    if (fileTimerRef.current !== null) {
+      window.clearTimeout(fileTimerRef.current);
+      fileTimerRef.current = null;
+    }
+  };
+
+  const planifierVidageFile = () => {
+    if (fileTimerRef.current !== null) return;
+    const delais = [2000, 5000, 10000, 20000, 30000];
+    const delai = delais[Math.min(tentativeBackoffRef.current, delais.length - 1)];
+    tentativeBackoffRef.current += 1;
+    fileTimerRef.current = window.setTimeout(() => {
+      fileTimerRef.current = null;
+      void lancerVidageFileRef.current(true);
+    }, delai);
+  };
+
+  const lancerVidageFile = async (afficherNotification = false) => {
+    if (!cloudActifRef.current || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      setActionsEnAttente(chargerFileAttenteCloud().length);
+      return;
+    }
+    const nbAvant = chargerFileAttenteCloud().length;
+    if (nbAvant === 0) {
+      tentativeBackoffRef.current = 0;
+      setActionsEnAttente(0);
+      return;
+    }
+
+    annulerTimerFile();
+    setSyncFileEnCours(true);
+    try {
+      const resultat = await viderFileAttenteCloud(cloudEstAdminRef.current, (restantes) => {
+        setActionsEnAttente(restantes);
+      });
+      setActionsEnAttente(resultat.restantes);
+      if (resultat.erreursPermanentes.length > 0) {
+        toast.erreur('Erreur cloud', resultat.erreursPermanentes[0]);
+      }
+      if (resultat.reussies > 0 && resultat.restantes === 0) {
+        tentativeBackoffRef.current = 0;
+        if (afficherNotification) {
+          toast.succes(
+            'Synchronisation terminée',
+            `${resultat.reussies} action(s) en attente envoyée(s).`
+          );
+        }
+      } else if (resultat.erreurReseau && resultat.restantes > 0) {
+        planifierVidageFile();
+      } else if (resultat.restantes === 0) {
+        tentativeBackoffRef.current = 0;
+      }
+    } finally {
+      setSyncFileEnCours(false);
+    }
+  };
+
+  const lancerVidageFileRef = useRef(lancerVidageFile);
+  lancerVidageFileRef.current = lancerVidageFile;
+
+  useEffect(() => {
+    const surOnline = () => {
+      setEnLigne(true);
+      tentativeBackoffRef.current = 0;
+      annulerTimerFile();
+      if (cloudActifRef.current && chargerFileAttenteCloud().length > 0) {
+        void lancerVidageFileRef.current(true);
+      }
+    };
+    const surOffline = () => {
+      setEnLigne(false);
+      annulerTimerFile();
+    };
+    const surVisibilite = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        navigator.onLine &&
+        cloudActifRef.current &&
+        chargerFileAttenteCloud().length > 0
+      ) {
+        tentativeBackoffRef.current = 0;
+        void lancerVidageFileRef.current(true);
+      }
+    };
+
+    window.addEventListener('online', surOnline);
+    window.addEventListener('offline', surOffline);
+    document.addEventListener('visibilitychange', surVisibilite);
+    return () => {
+      annulerTimerFile();
+      window.removeEventListener('online', surOnline);
+      window.removeEventListener('offline', surOffline);
+      document.removeEventListener('visibilitychange', surVisibilite);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (cloudActif && enLigne && chargerFileAttenteCloud().length > 0) {
+      tentativeBackoffRef.current = 0;
+      void lancerVidageFileRef.current(true);
+    }
+  }, [cloudActif, enLigne]);
+
+  const envoyerOuEnfiler = (payload: PayloadActionCloud, messageEchec: string) => {
+    const horsLigne = typeof navigator !== 'undefined' && !navigator.onLine;
+    const fileNonVide = chargerFileAttenteCloud().length > 0;
+
+    if (!cloudActifRef.current || horsLigne || fileNonVide) {
+      const nouvelleFile = enfilerActionCloud(payload);
+      setActionsEnAttente(nouvelleFile.length);
+      if (cloudActifRef.current && !horsLigne) {
+        void lancerVidageFileRef.current(false);
+      }
+      return;
+    }
+
+    void executerPayloadCloud(payload, cloudEstAdminRef.current).catch((err) => {
+      if (estErreurReseauTransitoire(err)) {
+        const nouvelleFile = enfilerActionCloud(payload);
+        setActionsEnAttente(nouvelleFile.length);
+        planifierVidageFile();
+        return;
+      }
+      console.error(messageEchec, err);
+      toast.erreur('Erreur cloud', messageEchec);
+    });
+  };
 
   const executerCloud = (promesse: Promise<void>, messageEchec: string) => {
     void promesse.catch((err) => {
@@ -227,8 +352,10 @@ export default function App() {
         }
 
         if (acces.statut === 'refuse' || !acces.autorise) {
-          const msg =
-            "Ce compte Google n'est pas encore autorisé. Demandez à l'administrateur de l'ajouter dans Utilisateurs & rôles.";
+          const emailRefuse = user.email?.trim().toLowerCase();
+          const msg = emailRefuse
+            ? `Le compte « ${emailRefuse} » n'est pas encore autorisé. Ajoutez-le dans Utilisateurs & rôles → Comptes Google autorisés (ou connectez-vous avec diaby607622@gmail.com).`
+            : "Ce compte Google n'est pas encore autorisé. Demandez à l'administrateur de l'ajouter dans Utilisateurs & rôles.";
           setCloudActif(false);
           setCloudEstAdmin(false);
           setEmailsAutorises([]);
@@ -277,26 +404,34 @@ export default function App() {
         setCloudActif(true);
 
         // Abonnement temps réel à toutes les collections partagées
+        // Préserve les collections ayant des actions hors-ligne en attente tant que la file n'est pas vidée
         desabonnerTempsReel = abonnerBoutiqueTempsReel(acces.isShopAdmin, {
           onCategories: (categories) => {
+            if (collectionsAvecActionsEnAttente().has('categories')) return;
             setDonnees((prev) => ({ ...prev, categories }));
           },
           onProduits: (produits) => {
+            if (collectionsAvecActionsEnAttente().has('produits')) return;
             setDonnees((prev) => ({ ...prev, produits }));
           },
           onVentes: (ventes) => {
+            if (collectionsAvecActionsEnAttente().has('ventes')) return;
             setDonnees((prev) => ({ ...prev, ventes }));
           },
           onMouvements: (mouvementsStock) => {
+            if (collectionsAvecActionsEnAttente().has('mouvementsStock')) return;
             setDonnees((prev) => ({ ...prev, mouvementsStock }));
           },
           onDepenses: (depenses) => {
+            if (collectionsAvecActionsEnAttente().has('depenses')) return;
             setDonnees((prev) => ({ ...prev, depenses }));
           },
           onApports: (apportsCaisse) => {
+            if (collectionsAvecActionsEnAttente().has('apportsCaisse')) return;
             setDonnees((prev) => ({ ...prev, apportsCaisse }));
           },
           onParametres: (parametres) => {
+            if (collectionsAvecActionsEnAttente().has('parametres')) return;
             setDonnees((prev) => ({
               ...prev,
               parametres: {
@@ -319,6 +454,7 @@ export default function App() {
             }
           },
           onUtilisateurs: (utilisateurs) => {
+            if (collectionsAvecActionsEnAttente().has('utilisateurs')) return;
             setDonnees((prev) => ({ ...prev, utilisateurs }));
           },
           onEmailsAutorises: (liste) => {
@@ -442,8 +578,8 @@ export default function App() {
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         setGoogleErreur('');
       } else if (code === 'auth/unauthorized-domain') {
-        const msg =
-          "Ce domaine n'est pas encore autorisé dans Firebase Auth (Authentication > Authorized domains).";
+        const domaine = window.location.hostname;
+        const msg = `Ajoutez le domaine « ${domaine} » dans Firebase Auth (Authentication > Settings > Authorized domains).`;
         setGoogleErreur(msg);
         toast.erreur('Domaine non autorisé', msg);
       } else if (code === 'auth/popup-blocked') {
@@ -486,9 +622,10 @@ export default function App() {
       ...prev,
       produits: [produitFinal, ...prev.produits],
     }));
-    if (cloudActifRef.current) {
-      executerCloud(fsAjouterProduit(produitFinal), "Impossible d'ajouter le produit en ligne.");
-    }
+    envoyerOuEnfiler(
+      { type: 'ajouter_produit', produit: produitFinal },
+      "Impossible d'ajouter le produit en ligne."
+    );
   };
 
   const modifierProduit = (produitModifie: Produit) => {
@@ -503,9 +640,10 @@ export default function App() {
       ...prev,
       produits: prev.produits.map((p) => (p.id === produitFinal.id ? produitFinal : p)),
     }));
-    if (cloudActifRef.current) {
-      executerCloud(fsModifierProduit(produitFinal), 'Impossible de modifier le produit en ligne.');
-    }
+    envoyerOuEnfiler(
+      { type: 'modifier_produit', produit: produitFinal },
+      'Impossible de modifier le produit en ligne.'
+    );
   };
 
   const supprimerProduit = (id: string) => {
@@ -514,9 +652,7 @@ export default function App() {
       ...prev,
       produits: prev.produits.filter((p) => p.id !== id),
     }));
-    if (cloudActifRef.current) {
-      executerCloud(fsSupprimerProduit(id), 'Impossible de supprimer le produit en ligne.');
-    }
+    envoyerOuEnfiler({ type: 'supprimer_produit', id }, 'Impossible de supprimer le produit en ligne.');
     toast.succes(
       'Produit supprimé',
       cible ? `${cible.nom} a été retiré du catalogue.` : 'Produit supprimé.'
@@ -529,9 +665,10 @@ export default function App() {
       ...prev,
       categories: [...prev.categories, categorie],
     }));
-    if (cloudActifRef.current) {
-      executerCloud(fsAjouterCategorie(categorie), "Impossible d'ajouter la catégorie en ligne.");
-    }
+    envoyerOuEnfiler(
+      { type: 'ajouter_categorie', categorie },
+      "Impossible d'ajouter la catégorie en ligne."
+    );
   };
 
   const modifierCategorie = (categorieModifiee: Categorie) => {
@@ -541,12 +678,10 @@ export default function App() {
         c.id === categorieModifiee.id ? categorieModifiee : c
       ),
     }));
-    if (cloudActifRef.current) {
-      executerCloud(
-        fsModifierCategorie(categorieModifiee),
-        'Impossible de modifier la catégorie en ligne.'
-      );
-    }
+    envoyerOuEnfiler(
+      { type: 'modifier_categorie', categorie: categorieModifiee },
+      'Impossible de modifier la catégorie en ligne.'
+    );
   };
 
   const supprimerCategorie = (id: string) => {
@@ -555,9 +690,10 @@ export default function App() {
       ...prev,
       categories: prev.categories.filter((c) => c.id !== id),
     }));
-    if (cloudActifRef.current) {
-      executerCloud(fsSupprimerCategorie(id), 'Impossible de supprimer la catégorie en ligne.');
-    }
+    envoyerOuEnfiler(
+      { type: 'supprimer_categorie', id },
+      'Impossible de supprimer la catégorie en ligne.'
+    );
     toast.succes(
       'Catégorie supprimée',
       cible ? `"${cible.nom}" a été supprimée.` : 'Catégorie supprimée.'
@@ -590,9 +726,7 @@ export default function App() {
         ventes: [vente, ...prev.ventes],
       };
     });
-    if (cloudActifRef.current) {
-      executerCloud(fsValiderVente(vente), "Impossible d'enregistrer la vente en ligne.");
-    }
+    envoyerOuEnfiler({ type: 'valider_vente', vente }, "Impossible d'enregistrer la vente en ligne.");
   };
 
   const supprimerVente = (id: string) => {
@@ -634,12 +768,10 @@ export default function App() {
         mouvementsStock: [...mouvementsRetour, ...prev.mouvementsStock],
       };
     });
-    if (cloudActifRef.current) {
-      executerCloud(
-        fsSupprimerVente(id, mouvementsRetour),
-        "Impossible d'annuler la facture en ligne."
-      );
-    }
+    envoyerOuEnfiler(
+      { type: 'supprimer_vente', id, mouvementsRetour },
+      "Impossible d'annuler la facture en ligne."
+    );
     toast.succes(
       'Facture annulée',
       cible
@@ -653,12 +785,10 @@ export default function App() {
       ...prev,
       ventes: [],
     }));
-    if (cloudActifRef.current) {
-      executerCloud(
-        fsSupprimerChiffreAffaires(),
-        "Impossible de réinitialiser le chiffre d'affaires en ligne."
-      );
-    }
+    envoyerOuEnfiler(
+      { type: 'supprimer_ca' },
+      "Impossible de réinitialiser le chiffre d'affaires en ligne."
+    );
     toast.succes("Chiffre d'affaires réinitialisé", 'Toutes les factures ont été supprimées.');
   };
 
@@ -676,12 +806,10 @@ export default function App() {
         };
       }),
     }));
-    if (cloudActifRef.current) {
-      executerCloud(
-        fsEnregistrerPaiementCredit(venteId, paiement),
-        "Impossible d'enregistrer le paiement en ligne."
-      );
-    }
+    envoyerOuEnfiler(
+      { type: 'paiement_credit', venteId, paiement },
+      "Impossible d'enregistrer le paiement en ligne."
+    );
   };
 
   const modifierEcheanceCredit = (venteId: string, nouvelleDate?: string) => {
@@ -696,12 +824,10 @@ export default function App() {
           : v
       ),
     }));
-    if (cloudActifRef.current) {
-      executerCloud(
-        fsModifierEcheanceCredit(venteId, nouvelleDate),
-        "Impossible de modifier l'échéance en ligne."
-      );
-    }
+    envoyerOuEnfiler(
+      { type: 'echeance_credit', venteId, nouvelleDate },
+      "Impossible de modifier l'échéance en ligne."
+    );
   };
 
   // --- Mouvement de stock manuel (entrée ou sortie) ---
@@ -722,12 +848,10 @@ export default function App() {
         mouvementsStock: [mouvement, ...prev.mouvementsStock],
       };
     });
-    if (cloudActifRef.current) {
-      executerCloud(
-        fsEnregistrerMouvementStock(mouvement),
-        "Impossible d'enregistrer le mouvement de stock en ligne."
-      );
-    }
+    envoyerOuEnfiler(
+      { type: 'mouvement_stock', mouvement },
+      "Impossible d'enregistrer le mouvement de stock en ligne."
+    );
     toast.succes(
       mouvement.type === 'entree' ? 'Entrée de stock enregistrée' : 'Sortie de stock enregistrée',
       `${mouvement.nomProduit} (${mouvement.type === 'entree' ? '+' : '-'}${mouvement.quantite}).`
@@ -753,12 +877,10 @@ export default function App() {
         mouvementsStock: [...mouvements, ...prev.mouvementsStock],
       };
     });
-    if (cloudActifRef.current) {
-      executerCloud(
-        fsEnregistrerMouvementsStockLot(mouvements),
-        "Impossible d'enregistrer l'inventaire en ligne."
-      );
-    }
+    envoyerOuEnfiler(
+      { type: 'mouvements_stock_lot', mouvements },
+      "Impossible d'enregistrer l'inventaire en ligne."
+    );
     toast.succes(
       'Inventaire appliqué',
       `${mouvements.length} ajustement(s) de stock enregistré(s).`
@@ -791,9 +913,7 @@ export default function App() {
         depenses: [depense, ...prev.depenses],
       };
     });
-    if (cloudActifRef.current) {
-      executerCloud(fsAjouterDepense(depense), "Impossible d'ajouter la dépense en ligne.");
-    }
+    envoyerOuEnfiler({ type: 'ajouter_depense', depense }, "Impossible d'ajouter la dépense en ligne.");
   };
 
   const supprimerDepense = (id: string) => {
@@ -802,9 +922,7 @@ export default function App() {
       ...prev,
       depenses: prev.depenses.filter((d) => d.id !== id),
     }));
-    if (cloudActifRef.current) {
-      executerCloud(fsSupprimerDepense(id), 'Impossible de supprimer la dépense en ligne.');
-    }
+    envoyerOuEnfiler({ type: 'supprimer_depense', id }, 'Impossible de supprimer la dépense en ligne.');
     toast.succes('Dépense supprimée', cible ? `"${cible.libelle}" supprimée.` : undefined);
   };
 
@@ -813,9 +931,7 @@ export default function App() {
       ...prev,
       apportsCaisse: [apport, ...(prev.apportsCaisse ?? [])],
     }));
-    if (cloudActifRef.current) {
-      executerCloud(fsAjouterApportCaisse(apport), "Impossible d'ajouter l'apport en ligne.");
-    }
+    envoyerOuEnfiler({ type: 'ajouter_apport', apport }, "Impossible d'ajouter l'apport en ligne.");
   };
 
   const supprimerApportCaisse = (id: string) => {
@@ -824,9 +940,7 @@ export default function App() {
       ...prev,
       apportsCaisse: (prev.apportsCaisse ?? []).filter((a) => a.id !== id),
     }));
-    if (cloudActifRef.current) {
-      executerCloud(fsSupprimerApportCaisse(id), "Impossible de supprimer l'apport en ligne.");
-    }
+    envoyerOuEnfiler({ type: 'supprimer_apport', id }, "Impossible de supprimer l'apport en ligne.");
     toast.succes('Apport supprimé', cible ? `"${cible.libelle}" supprimé.` : undefined);
   };
 
@@ -846,12 +960,10 @@ export default function App() {
       ...prev,
       utilisateurs: [...prev.utilisateurs, utilisateur],
     }));
-    if (cloudActifRef.current && cloudEstAdminRef.current) {
-      executerCloud(
-        fsAjouterUtilisateur(utilisateur),
-        "Impossible d'ajouter l'utilisateur en ligne."
-      );
-    }
+    envoyerOuEnfiler(
+      { type: 'ajouter_utilisateur', utilisateur },
+      "Impossible d'ajouter l'utilisateur en ligne."
+    );
   };
 
   const modifierUtilisateur = (utilisateurModifie: Utilisateur) => {
@@ -861,12 +973,10 @@ export default function App() {
         u.id === utilisateurModifie.id ? utilisateurModifie : u
       ),
     }));
-    if (cloudActifRef.current && cloudEstAdminRef.current) {
-      executerCloud(
-        fsModifierUtilisateur(utilisateurModifie),
-        "Impossible de modifier l'utilisateur en ligne."
-      );
-    }
+    envoyerOuEnfiler(
+      { type: 'modifier_utilisateur', utilisateur: utilisateurModifie },
+      "Impossible de modifier l'utilisateur en ligne."
+    );
     setSession((prev) =>
       prev && prev.id === utilisateurModifie.id
         ? {
@@ -885,12 +995,10 @@ export default function App() {
       ...prev,
       utilisateurs: prev.utilisateurs.filter((u) => u.id !== id),
     }));
-    if (cloudActifRef.current && cloudEstAdminRef.current) {
-      executerCloud(
-        fsSupprimerUtilisateur(id),
-        "Impossible de supprimer l'utilisateur en ligne."
-      );
-    }
+    envoyerOuEnfiler(
+      { type: 'supprimer_utilisateur', id },
+      "Impossible de supprimer l'utilisateur en ligne."
+    );
     toast.succes(
       'Utilisateur supprimé',
       cible ? `Compte "@${cible.nomUtilisateur || cible.nom}" supprimé.` : undefined
@@ -902,12 +1010,10 @@ export default function App() {
       ...prev,
       parametres,
     }));
-    if (cloudActifRef.current && cloudEstAdminRef.current) {
-      executerCloud(
-        fsSauvegarderParametres(parametres, cloudEstAdminRef.current),
-        'Impossible de sauvegarder les paramètres en ligne.'
-      );
-    }
+    envoyerOuEnfiler(
+      { type: 'sauvegarder_parametres', parametres },
+      'Impossible de sauvegarder les paramètres en ligne.'
+    );
   };
 
   const changerTheme = (nouveauTheme: ThemeApparence) => {
@@ -921,9 +1027,7 @@ export default function App() {
         theme: nouveauTheme,
       },
     }));
-    if (cloudActifRef.current) {
-      void fsChangerTheme(nouveauTheme);
-    }
+    envoyerOuEnfiler({ type: 'changer_theme', theme: nouveauTheme }, 'Impossible de synchroniser le thème.');
   };
 
   const ajouterEmailAutorise = async (email: string, nom: string, role: RoleAssignable) => {
@@ -980,13 +1084,23 @@ export default function App() {
         />
 
         <main className="flex-1 p-2.5 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:p-4 lg:pb-4">
-          {authInitialise && !cloudActif && (
+          {(syncFileEnCours || !enLigne || actionsEnAttente > 0 || (authInitialise && !cloudActif)) && (
             <div className="no-print mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
               <span className="min-w-0 font-medium">
-                {googleErreur ||
-                  'Mode local : connectez Google une fois pour la synchronisation automatique.'}
+                {syncFileEnCours
+                  ? `Synchronisation de ${actionsEnAttente} action(s) en cours...`
+                  : !enLigne
+                    ? actionsEnAttente > 0
+                      ? `Hors ligne — ${actionsEnAttente} action(s) en attente (reprise auto)`
+                      : 'Mode hors ligne — reprise automatique dès le retour du réseau'
+                    : authInitialise && !cloudActif
+                      ? googleErreur ||
+                        (actionsEnAttente > 0
+                          ? `${actionsEnAttente} action(s) en attente — connectez Google pour synchroniser`
+                          : 'Mode local : connectez Google une fois pour la synchronisation automatique.')
+                      : `${actionsEnAttente} action(s) en attente de synchronisation...`}
               </span>
-              {!firebaseUser && (
+              {authInitialise && !cloudActif && !firebaseUser && enLigne && (
                 <button
                   type="button"
                   disabled={googleEnCours}
