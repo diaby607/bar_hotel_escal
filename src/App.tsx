@@ -1041,8 +1041,6 @@ export default function App() {
       <ConnexionPage
         parametres={donnees.parametres}
         onConnexion={gererConnexion}
-        onConnexionGoogle={gererConnexionGoogle}
-        googleEnCours={googleEnCours}
         googleErreur={googleErreur}
       />
     );
