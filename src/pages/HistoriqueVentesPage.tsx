@@ -77,10 +77,12 @@ export default function HistoriqueVentesPage({
   const [scannerRecuOuvert, setScannerRecuOuvert] = useState(false);
   const [erreurScanRecu, setErreurScanRecu] = useState('');
   const timerErreurScanRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerInfoImpressionRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     return () => {
       if (timerErreurScanRef.current) clearTimeout(timerErreurScanRef.current);
+      if (timerInfoImpressionRef.current) clearTimeout(timerInfoImpressionRef.current);
     };
   }, []);
 
@@ -96,7 +98,8 @@ export default function HistoriqueVentesPage({
 
   const afficherInfoImpression = (msg: string) => {
     setInfoImpression(msg);
-    setTimeout(() => setInfoImpression(''), 5000);
+    if (timerInfoImpressionRef.current) clearTimeout(timerInfoImpressionRef.current);
+    timerInfoImpressionRef.current = setTimeout(() => setInfoImpression(''), 5000);
   };
 
   const gererImpression = (vente: Vente) => {
@@ -221,7 +224,6 @@ export default function HistoriqueVentesPage({
       `Facture N° : ${vente.numeroFacture}`,
       `Date : ${formatDateHeure(vente.date)}`,
       `Client : ${vente.clientNom}`,
-      ...(vente.vendeur ? [`Vendeur : @${vente.vendeur}`] : []),
       '',
       '*Articles :*',
       lignesArticles,
@@ -253,7 +255,7 @@ export default function HistoriqueVentesPage({
                 setRecherche(e.target.value);
                 setPageActuelle(1);
               }}
-              placeholder="N° facture, client, téléphone, vendeur..."
+              placeholder="N° facture, client, téléphone..."
               className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
             />
             <button
@@ -413,7 +415,6 @@ export default function HistoriqueVentesPage({
                       <div className="text-xs text-slate-500 dark:text-slate-400">
                         {formatDateHeure(v.date)} ·{' '}
                         {v.estCredit ? `Payé: ${formatPrix(paye, parametres.devise)}` : v.modePaiement}
-                        {v.vendeur ? ` · @${v.vendeur}` : ''}
                       </div>
                     </div>
                     <div className="shrink-0 text-right">
@@ -512,10 +513,11 @@ export default function HistoriqueVentesPage({
                       </td>
                       <td className="px-3 py-2">
                         <div className="font-medium text-slate-900 dark:text-slate-100">{v.clientNom}</div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {v.clientTelephone ? `${v.clientTelephone} · ` : ''}
-                          {v.vendeur ? `@${v.vendeur}` : ''}
-                        </div>
+                        {v.clientTelephone && (
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {v.clientTelephone}
+                          </div>
+                        )}
                       </td>
                       <td className="px-3 py-2 text-xs text-slate-700 dark:text-slate-300">
                         <div>

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   CheckCircle2,
@@ -100,6 +100,21 @@ export default function CreditsPage({
   const [erreurModal, setErreurModal] = useState('');
   const [messageSucces, setMessageSucces] = useState('');
   const [infoImpression, setInfoImpression] = useState('');
+  const timerSuccesRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerInfoImpressionRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerSuccesRef.current) clearTimeout(timerSuccesRef.current);
+      if (timerInfoImpressionRef.current) clearTimeout(timerInfoImpressionRef.current);
+    };
+  }, []);
+
+  const afficherSucces = (msg: string) => {
+    setMessageSucces(msg);
+    if (timerSuccesRef.current) clearTimeout(timerSuccesRef.current);
+    timerSuccesRef.current = setTimeout(() => setMessageSucces(''), 4000);
+  };
 
   useEffect(() => {
     setDesignA4(parametres.designFactureA4 ?? 'classique_bleu');
@@ -118,7 +133,8 @@ export default function CreditsPage({
 
   const afficherInfoImpression = (msg: string) => {
     setInfoImpression(msg);
-    setTimeout(() => setInfoImpression(''), 5000);
+    if (timerInfoImpressionRef.current) clearTimeout(timerInfoImpressionRef.current);
+    timerInfoImpressionRef.current = setTimeout(() => setInfoImpression(''), 5000);
   };
 
   const gererImpression = (vente: Vente) => {
@@ -203,6 +219,7 @@ export default function CreditsPage({
 
   const creditsFiltres = useMemo(() => {
     const terme = recherche.trim().toLowerCase();
+    const termeTel = normaliserTelephoneCredit(recherche);
     return ventesCredit.filter((v) => {
       const paye = Math.min(v.total, v.montantPaye ?? 0);
       const reste = Math.max(0, v.total - paye);
@@ -215,9 +232,11 @@ export default function CreditsPage({
       }
 
       if (!terme) return true;
+      const telNorm = normaliserTelephoneCredit(v.clientTelephone);
       return (
         v.clientNom.toLowerCase().includes(terme) ||
         (v.clientTelephone ?? '').toLowerCase().includes(terme) ||
+        (termeTel.length >= 6 && telNorm.includes(termeTel)) ||
         v.numeroFacture.toLowerCase().includes(terme)
       );
     });
@@ -268,13 +287,16 @@ export default function CreditsPage({
       }
     }
 
+    const termeTel = normaliserTelephoneCredit(recherche);
     return Array.from(map.values())
       .filter((c) => {
         if (filtreStatut === 'en_retard' && c.nbEnRetard === 0) return false;
         if (!terme) return true;
+        const telNorm = normaliserTelephoneCredit(c.telephone);
         return (
           c.nom.toLowerCase().includes(terme) ||
-          (c.telephone ?? '').toLowerCase().includes(terme)
+          (c.telephone ?? '').toLowerCase().includes(terme) ||
+          (termeTel.length >= 6 && telNorm.includes(termeTel))
         );
       })
       .sort((a, b) => b.totalReste - a.totalReste);
@@ -300,12 +322,11 @@ export default function CreditsPage({
     if (!venteEcheanceEnEdition) return;
     const datePropre = dateEcheanceEdit.trim() || undefined;
     onModifierEcheanceCredit(venteEcheanceEnEdition.id, datePropre);
-    setMessageSucces(
+    afficherSucces(
       datePropre
         ? `Échéance de la facture ${venteEcheanceEnEdition.numeroFacture} mise à jour au ${formatDateCourte(datePropre)}.`
         : `Date d'échéance retirée pour ${venteEcheanceEnEdition.numeroFacture}.`
     );
-    setTimeout(() => setMessageSucces(''), 4000);
     setVenteEcheanceEnEdition(null);
   };
 
@@ -338,10 +359,9 @@ export default function CreditsPage({
     };
 
     onEnregistrerPaiementCredit(venteAEncaisser.id, paiement);
-    setMessageSucces(
+    afficherSucces(
       `Versement de ${formatPrix(montant, parametres.devise)} enregistré pour ${venteAEncaisser.clientNom}.`
     );
-    setTimeout(() => setMessageSucces(''), 4000);
     setVenteAEncaisser(null);
   };
 
@@ -361,8 +381,7 @@ export default function CreditsPage({
             modeLimiteInput === 'globale' ? 'globale boutique' : 'par client'
           }).`
         : 'Limite de crédit désactivée (aucun plafond).';
-    setMessageSucces(msg);
-    setTimeout(() => setMessageSucces(''), 4000);
+    afficherSucces(msg);
   };
 
   const limiteActive = Math.max(0, parametres.limiteCredit ?? 0);

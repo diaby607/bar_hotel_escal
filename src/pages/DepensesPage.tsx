@@ -374,7 +374,7 @@ export default function DepensesPage({
               type="text"
               value={recherche}
               onChange={(e) => setRecherche(e.target.value)}
-              placeholder="Rechercher une dépense (libellé, utilisateur)..."
+              placeholder="Rechercher une dépense (libellé, catégorie)..."
               className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
             />
           </div>
@@ -456,7 +456,6 @@ export default function DepensesPage({
                   <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{d.libelle}</div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">
                     {d.categorie} · {formatDateCourte(d.date)}
-                    {d.utilisateur ? ` · @${d.utilisateur}` : ''}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
@@ -484,7 +483,6 @@ export default function DepensesPage({
                 <th className="px-3 py-2">Date</th>
                 <th className="px-3 py-2">Libellé</th>
                 <th className="px-3 py-2">Catégorie</th>
-                <th className="px-3 py-2">Saisi par</th>
                 <th className="px-3 py-2 text-right">Montant</th>
                 <th className="px-3 py-2 text-center">Action</th>
               </tr>
@@ -492,7 +490,7 @@ export default function DepensesPage({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {depensesFiltrees.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-3 py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+                  <td colSpan={5} className="px-3 py-6 text-center text-sm text-slate-500 dark:text-slate-400">
                     {depenses.length === 0
                       ? 'Aucune dépense saisie.'
                       : 'Aucune dépense ne correspond aux filtres.'}
@@ -506,9 +504,6 @@ export default function DepensesPage({
                     </td>
                     <td className="px-3 py-2 font-semibold text-slate-900 dark:text-slate-100">{d.libelle}</td>
                     <td className="px-3 py-2 text-xs text-slate-700 dark:text-slate-300">{d.categorie}</td>
-                    <td className="px-3 py-2 font-mono text-xs text-slate-500 dark:text-slate-400">
-                      {d.utilisateur ? `@${d.utilisateur}` : '—'}
-                    </td>
                     <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-bold text-slate-900 tabular-nums dark:text-slate-100">
                       {formatPrix(d.montant, devise)}
                     </td>
@@ -550,7 +545,6 @@ export default function DepensesPage({
                   <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{a.libelle}</div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">
                     {formatDateCourte(a.date)}
-                    {a.utilisateur ? ` · @${a.utilisateur}` : ''}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">

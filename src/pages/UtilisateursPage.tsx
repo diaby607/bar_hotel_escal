@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -57,11 +57,19 @@ export default function UtilisateursPage({
   const [nomEmail, setNomEmail] = useState('');
   const [roleEmail, setRoleEmail] = useState<RoleAssignable>('caissier');
   const [ajoutEmailEnCours, setAjoutEmailEnCours] = useState(false);
+  const timerSuccesRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerSuccesRef.current) clearTimeout(timerSuccesRef.current);
+    };
+  }, []);
 
   const afficherSucces = (msg: string) => {
     setErreurUser('');
     setMessageSucces(msg);
-    setTimeout(() => setMessageSucces(''), 3500);
+    if (timerSuccesRef.current) clearTimeout(timerSuccesRef.current);
+    timerSuccesRef.current = setTimeout(() => setMessageSucces(''), 3500);
   };
 
   const reinitialiserFormUser = () => {
@@ -455,7 +463,7 @@ export default function UtilisateursPage({
             onSubmit={async (e) => {
               e.preventDefault();
               const emailPropre = nouvelEmail.trim().toLowerCase();
-              if (!emailPropre || !emailPropre.includes('@')) {
+              if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailPropre)) {
                 setErreurUser('Veuillez saisir une adresse Google valide.');
                 return;
               }
@@ -565,7 +573,14 @@ export default function UtilisateursPage({
                   </div>
                   <button
                     type="button"
-                    onClick={() => void onSupprimerEmailAutorise(item.id)}
+                    onClick={async () => {
+                      try {
+                        await onSupprimerEmailAutorise(item.id);
+                        afficherSucces(`Accès retiré pour ${item.email}.`);
+                      } catch {
+                        setErreurUser(`Impossible de retirer l'accès de ${item.email}.`);
+                      }
+                    }}
                     className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-600 text-white hover:bg-red-700"
                     title="Retirer l'accès"
                     aria-label={`Retirer l'accès de ${item.email}`}

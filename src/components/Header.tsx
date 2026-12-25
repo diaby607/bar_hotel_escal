@@ -15,11 +15,10 @@ import {
   PanelLeftOpen,
   Settings,
   ShoppingCart,
-  UserCircle2,
   Users,
   Wallet,
 } from 'lucide-react';
-import { LIBELLES_ROLE, peutAccederPage } from '../services/auth';
+import { peutAccederPage } from '../services/auth';
 import { PageId, Produit, SessionUtilisateur } from '../types';
 import PWAInstallButton from './PWAInstallButton';
 
@@ -62,7 +61,6 @@ export default function Header({
   const info = TITRES_PAGES[pageActive];
   const IconePage = info.icone;
   const peutGererStocks = peutAccederPage(session.role, 'stocks');
-  const peutVoirParametres = peutAccederPage(session.role, 'parametres');
 
   return (
     <header className="no-print pt-safe sticky top-0 z-20 flex min-h-12 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 transition-colors dark:border-slate-800 dark:bg-slate-900 sm:min-h-13 sm:px-5">
@@ -100,7 +98,7 @@ export default function Header({
         </div>
       </div>
 
-      {/* Zone droite : installation + alertes stock + compte connecté + déconnexion */}
+      {/* Zone droite : installation + alertes stock + déconnexion */}
       <div className="relative flex shrink-0 items-center gap-1.5 sm:gap-2">
         <PWAInstallButton />
 
@@ -169,27 +167,6 @@ export default function Header({
             )}
           </div>
         )}
-
-        <button
-          type="button"
-          onClick={() => peutVoirParametres && onAllerPage('parametres')}
-          className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2 py-1 text-left transition-colors hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-        >
-          <UserCircle2 className="h-5 w-5 shrink-0 text-[#0A3072] dark:text-blue-400" />
-          <div className="hidden sm:block">
-            <div className="text-xs font-semibold leading-tight text-slate-900 dark:text-slate-100">
-              {session.nom}
-              {session.nomUtilisateur && session.nomUtilisateur !== session.nom && (
-                <span className="ml-1 font-mono text-[10px] font-normal text-slate-500 dark:text-slate-400">
-                  (@{session.nomUtilisateur})
-                </span>
-              )}
-            </div>
-            <div className="text-[10px] leading-tight text-slate-500 dark:text-slate-400">
-              {LIBELLES_ROLE[session.role]}
-            </div>
-          </div>
-        </button>
 
         <button
           type="button"

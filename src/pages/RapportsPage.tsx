@@ -134,6 +134,10 @@ export default function RapportsPage({
 
   const bilan = useMemo(() => {
     const chiffreAffairesFacture = ventesPeriode.reduce((acc, v) => acc + v.total, 0);
+    const totalEncaisseVentesPeriode = ventesPeriode.reduce(
+      (acc, v) => acc + (v.estCredit ? Math.min(v.total, v.montantPaye ?? 0) : v.total),
+      0
+    );
     const chiffreAffaires = encaissementsSurPeriode;
     const creditsARecouvrer = ventesPeriode.reduce(
       (acc, v) => acc + (v.estCredit ? Math.max(0, v.total - (v.montantPaye ?? 0)) : 0),
@@ -179,6 +183,7 @@ export default function RapportsPage({
 
     return {
       chiffreAffairesFacture,
+      totalEncaisseVentesPeriode,
       chiffreAffaires,
       encaissementsCreditsPeriode,
       creditsARecouvrer,
@@ -533,7 +538,7 @@ export default function RapportsPage({
               Ventes de la période ({ventesPeriode.length})
             </h2>
             <span className="font-mono text-xs font-bold text-[#0A3072] tabular-nums dark:text-blue-400">
-              {formatPrix(bilan.chiffreAffaires, parametres.devise)}
+              {formatPrix(bilan.totalEncaisseVentesPeriode, parametres.devise)}
             </span>
           </div>
           {ventesPeriode.length === 0 ? (

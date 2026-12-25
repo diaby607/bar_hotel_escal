@@ -744,9 +744,15 @@ export function abonnerBoutiqueTempsReel(
       (snap) => {
         if (!snap.exists()) return;
         const data = snap.data() as Partial<ParametresBoutique>;
+        const nomBoutique =
+          data.nomBoutique === 'FLASH-SHOP' ? 'BAR ESCAL' : data.nomBoutique;
+        const sousTitre =
+          data.sousTitre === 'Matériels Électroniques' ? 'Boissons & Jus' : data.sousTitre;
         callbacks.onParametres({
           ...DONNEES_INITIALES.parametres,
           ...data,
+          ...(nomBoutique !== undefined ? { nomBoutique } : {}),
+          ...(sousTitre !== undefined ? { sousTitre } : {}),
           theme: data.theme === 'sombre' ? 'sombre' : 'clair',
         });
       },
@@ -885,6 +891,7 @@ export async function fsSupprimerCategorie(id: string): Promise<void> {
 }
 
 export async function fsValiderVente(vente: Vente): Promise<void> {
+  if (!Array.isArray(vente.lignes) || vente.lignes.length === 0) return;
   const path = `shops/${SHOP_ID}/ventes/${safeId(vente.id)}`;
   try {
     await runTransaction(db, async (tx) => {
@@ -966,14 +973,16 @@ export async function fsSupprimerVente(
 export async function fsSupprimerChiffreAffaires(): Promise<void> {
   const path = `shops/${SHOP_ID}/ventes`;
   try {
-    const q = query(subCol('ventes'), where('shopId', '==', SHOP_ID), limit(500));
-    const snap = await getDocs(q);
-    for (let i = 0; i < snap.docs.length; i += MAX_BATCH_OPS) {
+    while (true) {
+      const q = query(subCol('ventes'), where('shopId', '==', SHOP_ID), limit(MAX_BATCH_OPS));
+      const snap = await getDocs(q);
+      if (snap.empty) break;
       const batch = writeBatch(db);
-      for (const d of snap.docs.slice(i, i + MAX_BATCH_OPS)) {
+      for (const d of snap.docs) {
         batch.delete(d.ref);
       }
       await batch.commit();
+      if (snap.docs.length < MAX_BATCH_OPS) break;
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
@@ -994,11 +1003,16 @@ export async function fsEnregistrerPaiementCredit(
       const list = Array.isArray(v.paiementsCredit) ? [...v.paiementsCredit] : [];
       if (list.some((item) => item.id === paiement.id)) return;
       const nouveauPaye = Math.min(Number(v.total ?? 0), Number(v.montantPaye ?? 0) + paiement.montant);
+      const modeValide = ['Especes', 'Orange Money', 'Moov Money', 'Carte'].includes(
+        paiement.modePaiement
+      )
+        ? paiement.modePaiement
+        : 'Especes';
       const cleanPayment: Record<string, unknown> = {
         id: trunc(paiement.id, 128),
         date: trunc(paiement.date, 40),
         montant: nonNeg(paiement.montant),
-        modePaiement: paiement.modePaiement,
+        modePaiement: modeValide,
       };
       if (paiement.note?.trim()) cleanPayment.note = trunc(paiement.note.trim(), 200);
       list.push(cleanPayment as unknown as PaiementCredit);
@@ -1061,40 +1075,44 @@ export async function fsEnregistrerMouvementsStockLot(
 ): Promise<void> {
   if (mouvements.length === 0) return;
   const path = `shops/${SHOP_ID}/mouvementsStock`;
+  const TAILLE_LOT_TX = 50;
   try {
-    await runTransaction(db, async (tx) => {
-      const nouveaux: MouvementStock[] = [];
-      for (const m of mouvements) {
-        const mSnap = await tx.get(subDoc('mouvementsStock', m.id));
-        if (!mSnap.exists()) {
-          nouveaux.push(m);
+    for (let i = 0; i < mouvements.length; i += TAILLE_LOT_TX) {
+      const lot = mouvements.slice(i, i + TAILLE_LOT_TX);
+      await runTransaction(db, async (tx) => {
+        const nouveaux: MouvementStock[] = [];
+        for (const m of lot) {
+          const mSnap = await tx.get(subDoc('mouvementsStock', m.id));
+          if (!mSnap.exists()) {
+            nouveaux.push(m);
+          }
         }
-      }
-      if (nouveaux.length === 0) return;
+        if (nouveaux.length === 0) return;
 
-      const deltas = new Map<string, number>();
-      for (const m of nouveaux) {
-        const d = m.type === 'entree' ? m.quantite : -m.quantite;
-        deltas.set(m.produitId, (deltas.get(m.produitId) ?? 0) + d);
-      }
-      const updates: Array<{ ref: ReturnType<typeof doc>; newStock: number }> = [];
-      for (const [produitId, d] of deltas.entries()) {
-        const pRef = subDoc('produits', produitId);
-        const pSnap = await tx.get(pRef);
-        if (pSnap.exists()) {
-          updates.push({
-            ref: pRef,
-            newStock: Math.max(0, Number(pSnap.data().stock ?? 0) + d),
-          });
+        const deltas = new Map<string, number>();
+        for (const m of nouveaux) {
+          const d = m.type === 'entree' ? m.quantite : -m.quantite;
+          deltas.set(m.produitId, (deltas.get(m.produitId) ?? 0) + d);
         }
-      }
-      for (const u of updates) {
-        tx.update(u.ref, { stock: u.newStock, updatedAt: serverTimestamp() });
-      }
-      for (const m of nouveaux) {
-        tx.set(subDoc('mouvementsStock', m.id), sanitizeMouvement(m));
-      }
-    });
+        const updates: Array<{ ref: ReturnType<typeof doc>; newStock: number }> = [];
+        for (const [produitId, d] of deltas.entries()) {
+          const pRef = subDoc('produits', produitId);
+          const pSnap = await tx.get(pRef);
+          if (pSnap.exists()) {
+            updates.push({
+              ref: pRef,
+              newStock: Math.max(0, Number(pSnap.data().stock ?? 0) + d),
+            });
+          }
+        }
+        for (const u of updates) {
+          tx.update(u.ref, { stock: u.newStock, updatedAt: serverTimestamp() });
+        }
+        for (const m of nouveaux) {
+          tx.set(subDoc('mouvementsStock', m.id), sanitizeMouvement(m));
+        }
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -1193,7 +1211,7 @@ export async function fsChangerTheme(theme: ThemeApparence): Promise<void> {
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
-    console.warn('Mise à jour thème cloud ignorée:', path, error);
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 

@@ -36,7 +36,7 @@ import {
 } from './firestoreSync';
 
 const CLE_FILE_ATTENTE = 'flash_shop_cloud_queue_v1';
-const MAX_ELEMENTS_FILE = 250;
+const MAX_ELEMENTS_FILE = 500;
 
 export type PayloadActionCloud =
   | { type: 'ajouter_produit'; produit: Produit }
@@ -124,6 +124,10 @@ export function collectionPourAction(type: PayloadActionCloud['type']): Collecti
 
 export function actionNecessiteAdmin(type: PayloadActionCloud['type']): boolean {
   return (
+    type === 'modifier_produit' ||
+    type === 'supprimer_produit' ||
+    type === 'modifier_categorie' ||
+    type === 'supprimer_categorie' ||
     type === 'ajouter_utilisateur' ||
     type === 'modifier_utilisateur' ||
     type === 'supprimer_utilisateur' ||
@@ -142,7 +146,8 @@ export function estErreurReseauTransitoire(error: unknown): boolean {
   if (
     texte.includes('permission-denied') ||
     texte.includes('missing or insufficient permissions') ||
-    texte.includes('invalid-argument')
+    texte.includes('invalid-argument') ||
+    texte.includes('resource-exhausted')
   ) {
     return false;
   }
@@ -154,7 +159,6 @@ export function estErreurReseauTransitoire(error: unknown): boolean {
     texte.includes('failed to fetch') ||
     texte.includes('deadline-exceeded') ||
     texte.includes('aborted') ||
-    texte.includes('resource-exhausted') ||
     texte.includes('internal') ||
     texte.includes('disconnected') ||
     texte.includes('timeout')
@@ -233,17 +237,66 @@ export function enfilerActionCloud(payload: PayloadActionCloud): ActionCloudEnAt
   }
 
   if (payload.type === 'modifier_produit') {
+    const idCible = payload.produit.id;
+    let indexBloquant = -1;
+    for (let i = file.length - 1; i >= 0; i--) {
+      const p = file[i].payload;
+      const toucheStock =
+        (p.type === 'valider_vente' && p.vente.lignes.some((l) => l.produitId === idCible)) ||
+        (p.type === 'supprimer_vente' &&
+          p.mouvementsRetour.some((m) => m.produitId === idCible)) ||
+        (p.type === 'mouvement_stock' && p.mouvement.produitId === idCible) ||
+        (p.type === 'mouvements_stock_lot' && p.mouvements.some((m) => m.produitId === idCible));
+      if (toucheStock) {
+        indexBloquant = i;
+        break;
+      }
+    }
+
     const idxAjout = file.findIndex(
-      (a) => a.payload.type === 'ajouter_produit' && a.payload.produit.id === payload.produit.id
+      (a, idx) =>
+        idx > indexBloquant &&
+        a.payload.type === 'ajouter_produit' &&
+        a.payload.produit.id === idCible
     );
     if (idxAjout >= 0) {
       const copie = [...file];
-      copie[idxAjout] = { ...copie[idxAjout], payload: { type: 'ajouter_produit', produit: payload.produit } };
+      copie[idxAjout] = {
+        ...copie[idxAjout],
+        payload: { type: 'ajouter_produit', produit: payload.produit },
+      };
       sauvegarderFileAttenteCloud(copie);
       return copie;
     }
     const idxModif = file.findIndex(
-      (a) => a.payload.type === 'modifier_produit' && a.payload.produit.id === payload.produit.id
+      (a, idx) =>
+        idx > indexBloquant &&
+        a.payload.type === 'modifier_produit' &&
+        a.payload.produit.id === idCible
+    );
+    if (idxModif >= 0) {
+      const copie = [...file];
+      copie[idxModif] = { ...copie[idxModif], payload };
+      sauvegarderFileAttenteCloud(copie);
+      return copie;
+    }
+  }
+
+  if (payload.type === 'modifier_categorie') {
+    const idxAjout = file.findIndex(
+      (a) => a.payload.type === 'ajouter_categorie' && a.payload.categorie.id === payload.categorie.id
+    );
+    if (idxAjout >= 0) {
+      const copie = [...file];
+      copie[idxAjout] = {
+        ...copie[idxAjout],
+        payload: { type: 'ajouter_categorie', categorie: payload.categorie },
+      };
+      sauvegarderFileAttenteCloud(copie);
+      return copie;
+    }
+    const idxModif = file.findIndex(
+      (a) => a.payload.type === 'modifier_categorie' && a.payload.categorie.id === payload.categorie.id
     );
     if (idxModif >= 0) {
       const copie = [...file];

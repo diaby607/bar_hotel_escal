@@ -118,6 +118,8 @@ export default function App() {
   const pretPourSauvegardeRef = useRef<boolean>(aSauvegardeLocalStorage());
   const donneesRef = useRef<BaseDonnees>(donnees);
   donneesRef.current = donnees;
+  const sessionRef = useRef<SessionUtilisateur | null>(session);
+  sessionRef.current = session;
 
   // Demande de stockage persistant + restauration depuis IndexedDB si nécessaire
   useEffect(() => {
@@ -354,7 +356,7 @@ export default function App() {
         if (acces.statut === 'refuse' || !acces.autorise) {
           const emailRefuse = user.email?.trim().toLowerCase();
           const msg = emailRefuse
-            ? `Le compte « ${emailRefuse} » n'est pas encore autorisé. Ajoutez-le dans Utilisateurs & rôles → Comptes Google autorisés (ou connectez-vous avec diaby607622@gmail.com).`
+            ? `Le compte « ${emailRefuse} » n'est pas encore autorisé. Ajoutez-le dans Utilisateurs & rôles → Comptes Google autorisés (ou connectez-vous avec le compte administrateur).`
             : "Ce compte Google n'est pas encore autorisé. Demandez à l'administrateur de l'ajouter dans Utilisateurs & rôles.";
           setCloudActif(false);
           setCloudEstAdmin(false);
@@ -387,19 +389,24 @@ export default function App() {
         if (annule || utilisateurCourant?.uid !== user.uid) return;
 
         // Connecte automatiquement la session applicative alignée sur le compte Google vérifié
-        setSession((prev) => {
-          if (prev && prev.id === user.uid && prev.role === acces.role) return prev;
-          const nouvelle: SessionUtilisateur = {
-            id: user.uid,
-            nom: acces.nom,
-            nomUtilisateur: user.email?.split('@')[0] || acces.nom,
-            role: acces.role,
-          };
-          if (!prev || prev.role !== acces.role) {
-            setPageActive(getPageDefautRole(nouvelle.role));
+        const sessionPrecedente = sessionRef.current;
+        const nouvelleSession: SessionUtilisateur = {
+          id: user.uid,
+          nom: acces.nom,
+          nomUtilisateur: user.email?.split('@')[0] || acces.nom,
+          role: acces.role,
+        };
+        const roleOuCompteChange =
+          !sessionPrecedente ||
+          sessionPrecedente.id !== user.uid ||
+          sessionPrecedente.role !== acces.role ||
+          sessionPrecedente.nom !== acces.nom;
+        if (roleOuCompteChange) {
+          setSession(nouvelleSession);
+          if (!sessionPrecedente || sessionPrecedente.role !== acces.role) {
+            setPageActive(getPageDefautRole(nouvelleSession.role));
           }
-          return nouvelle;
-        });
+        }
 
         setCloudActif(true);
 
@@ -647,16 +654,14 @@ export default function App() {
   };
 
   const supprimerProduit = (id: string) => {
-    const cible = donnees.produits.find((p) => p.id === id);
+    const cible = donneesRef.current.produits.find((p) => p.id === id);
+    if (!cible) return;
     setDonnees((prev) => ({
       ...prev,
       produits: prev.produits.filter((p) => p.id !== id),
     }));
     envoyerOuEnfiler({ type: 'supprimer_produit', id }, 'Impossible de supprimer le produit en ligne.');
-    toast.succes(
-      'Produit supprimé',
-      cible ? `${cible.nom} a été retiré du catalogue.` : 'Produit supprimé.'
-    );
+    toast.succes('Produit supprimé', `${cible.nom} a été retiré du catalogue.`);
   };
 
   // --- Opérations CRUD Catégories ---
@@ -685,7 +690,8 @@ export default function App() {
   };
 
   const supprimerCategorie = (id: string) => {
-    const cible = donnees.categories.find((c) => c.id === id);
+    const cible = donneesRef.current.categories.find((c) => c.id === id);
+    if (!cible) return;
     setDonnees((prev) => ({
       ...prev,
       categories: prev.categories.filter((c) => c.id !== id),
@@ -694,10 +700,7 @@ export default function App() {
       { type: 'supprimer_categorie', id },
       'Impossible de supprimer la catégorie en ligne.'
     );
-    toast.succes(
-      'Catégorie supprimée',
-      cible ? `"${cible.nom}" a été supprimée.` : 'Catégorie supprimée.'
-    );
+    toast.succes('Catégorie supprimée', `"${cible.nom}" a été supprimée.`);
   };
 
   // --- Ventes & Suppression du Chiffre d'affaires ---
@@ -730,19 +733,18 @@ export default function App() {
   };
 
   const supprimerVente = (id: string) => {
-    const cible = donnees.ventes.find((v) => v.id === id);
+    const cible = donneesRef.current.ventes.find((v) => v.id === id);
+    if (!cible) return;
     const maintenant = new Date().toISOString();
-    const mouvementsRetour: MouvementStock[] = cible
-      ? cible.lignes.map((ligne) => ({
-          id: genererId('mvt'),
-          produitId: ligne.produitId,
-          nomProduit: ligne.nomProduit,
-          type: 'entree',
-          quantite: ligne.quantite,
-          motif: `Annulation facture ${cible.numeroFacture}`,
-          date: maintenant,
-        }))
-      : [];
+    const mouvementsRetour: MouvementStock[] = cible.lignes.map((ligne) => ({
+      id: genererId('mvt'),
+      produitId: ligne.produitId,
+      nomProduit: ligne.nomProduit,
+      type: 'entree',
+      quantite: ligne.quantite,
+      motif: `Annulation facture ${cible.numeroFacture}`,
+      date: maintenant,
+    }));
 
     setDonnees((prev) => {
       const venteASupprimer = prev.ventes.find((v) => v.id === id);
@@ -772,12 +774,7 @@ export default function App() {
       { type: 'supprimer_vente', id, mouvementsRetour },
       "Impossible d'annuler la facture en ligne."
     );
-    toast.succes(
-      'Facture annulée',
-      cible
-        ? `${cible.numeroFacture} supprimée et stock restauré.`
-        : 'Facture supprimée et stock restauré.'
-    );
+    toast.succes('Facture annulée', `${cible.numeroFacture} supprimée et stock restauré.`);
   };
 
   const supprimerChiffreAffaires = () => {
@@ -889,41 +886,33 @@ export default function App() {
 
   // --- Dépenses & Apports de caisse ---
   const ajouterDepense = (depense: Depense) => {
+    const baseActuelle = donneesRef.current;
     const verif = verifierDepenseAutorisee(
       depense.montant,
-      donnees.ventes,
-      donnees.depenses,
-      donnees.parametres.devise,
-      donnees.apportsCaisse ?? []
+      baseActuelle.ventes,
+      baseActuelle.depenses,
+      baseActuelle.parametres.devise,
+      baseActuelle.apportsCaisse ?? []
     );
     if (!verif.autorise) {
       return;
     }
-    setDonnees((prev) => {
-      const recheck = verifierDepenseAutorisee(
-        depense.montant,
-        prev.ventes,
-        prev.depenses,
-        prev.parametres.devise,
-        prev.apportsCaisse ?? []
-      );
-      if (!recheck.autorise) return prev;
-      return {
-        ...prev,
-        depenses: [depense, ...prev.depenses],
-      };
-    });
+    setDonnees((prev) => ({
+      ...prev,
+      depenses: [depense, ...prev.depenses],
+    }));
     envoyerOuEnfiler({ type: 'ajouter_depense', depense }, "Impossible d'ajouter la dépense en ligne.");
   };
 
   const supprimerDepense = (id: string) => {
-    const cible = donnees.depenses.find((d) => d.id === id);
+    const cible = donneesRef.current.depenses.find((d) => d.id === id);
+    if (!cible) return;
     setDonnees((prev) => ({
       ...prev,
       depenses: prev.depenses.filter((d) => d.id !== id),
     }));
     envoyerOuEnfiler({ type: 'supprimer_depense', id }, 'Impossible de supprimer la dépense en ligne.');
-    toast.succes('Dépense supprimée', cible ? `"${cible.libelle}" supprimée.` : undefined);
+    toast.succes('Dépense supprimée', `"${cible.libelle}" supprimée.`);
   };
 
   const ajouterApportCaisse = (apport: ApportCaisse) => {
@@ -935,13 +924,14 @@ export default function App() {
   };
 
   const supprimerApportCaisse = (id: string) => {
-    const cible = (donnees.apportsCaisse ?? []).find((a) => a.id === id);
+    const cible = (donneesRef.current.apportsCaisse ?? []).find((a) => a.id === id);
+    if (!cible) return;
     setDonnees((prev) => ({
       ...prev,
       apportsCaisse: (prev.apportsCaisse ?? []).filter((a) => a.id !== id),
     }));
     envoyerOuEnfiler({ type: 'supprimer_apport', id }, "Impossible de supprimer l'apport en ligne.");
-    toast.succes('Apport supprimé', cible ? `"${cible.libelle}" supprimé.` : undefined);
+    toast.succes('Apport supprimé', `"${cible.libelle}" supprimé.`);
   };
 
   const restaurerBase = (nouvelleBase: BaseDonnees) => {
@@ -950,6 +940,11 @@ export default function App() {
       executerCloud(
         pousserBaseVersCloud(nouvelleBase, auth.currentUser),
         'Impossible de restaurer la base sur le cloud.'
+      );
+    } else {
+      toast.attention(
+        'Restauration locale uniquement',
+        'Connectez-vous en administrateur en ligne pour synchroniser cette sauvegarde.'
       );
     }
   };
@@ -990,7 +985,8 @@ export default function App() {
   };
 
   const supprimerUtilisateur = (id: string) => {
-    const cible = donnees.utilisateurs.find((u) => u.id === id);
+    const cible = donneesRef.current.utilisateurs.find((u) => u.id === id);
+    if (!cible) return;
     setDonnees((prev) => ({
       ...prev,
       utilisateurs: prev.utilisateurs.filter((u) => u.id !== id),
@@ -1001,7 +997,7 @@ export default function App() {
     );
     toast.succes(
       'Utilisateur supprimé',
-      cible ? `Compte "@${cible.nomUtilisateur || cible.nom}" supprimé.` : undefined
+      `Compte "@${cible.nomUtilisateur || cible.nom}" supprimé.`
     );
   };
 
@@ -1018,7 +1014,7 @@ export default function App() {
 
   const changerTheme = (nouveauTheme: ThemeApparence) => {
     appliquerThemeDom(nouveauTheme);
-    const themeActuel = donnees.parametres.theme ?? 'clair';
+    const themeActuel = donneesRef.current.parametres.theme ?? 'clair';
     if (themeActuel === nouveauTheme) return;
     setDonnees((prev) => ({
       ...prev,

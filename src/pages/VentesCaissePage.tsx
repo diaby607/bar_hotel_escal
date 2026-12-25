@@ -146,6 +146,7 @@ export default function VentesCaissePage({
     codeInconnu?: string;
   } | null>(null);
   const timerRetourScanRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerInfoImpressionRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const panierRef = useRef<LigneVente[]>(panier);
   const [erreur, setErreur] = useState('');
   const [infoImpression, setInfoImpression] = useState('');
@@ -158,6 +159,9 @@ export default function VentesCaissePage({
     return () => {
       if (timerRetourScanRef.current) {
         clearTimeout(timerRetourScanRef.current);
+      }
+      if (timerInfoImpressionRef.current) {
+        clearTimeout(timerInfoImpressionRef.current);
       }
     };
   }, []);
@@ -185,7 +189,10 @@ export default function VentesCaissePage({
 
   const afficherInfoImpression = (msg: string) => {
     setInfoImpression(msg);
-    setTimeout(() => setInfoImpression(''), 5000);
+    if (timerInfoImpressionRef.current) {
+      clearTimeout(timerInfoImpressionRef.current);
+    }
+    timerInfoImpressionRef.current = setTimeout(() => setInfoImpression(''), 5000);
   };
 
   const gererImpression = (vente: Vente) => {

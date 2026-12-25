@@ -86,11 +86,22 @@ export default function ParametresPage({
     total: 2000,
   };
 
+  const timerSuccesRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerPrintTestRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerSuccesRef.current) clearTimeout(timerSuccesRef.current);
+      if (timerPrintTestRef.current) clearTimeout(timerPrintTestRef.current);
+    };
+  }, []);
+
   const ouvrirTestImpression = () => {
     const fmt = form.formatImpressionDefaut ?? 'ticket_80';
     setFormatTest(fmt);
     setTicketTestOuvert(true);
-    setTimeout(() => {
+    if (timerPrintTestRef.current) clearTimeout(timerPrintTestRef.current);
+    timerPrintTestRef.current = setTimeout(() => {
       imprimerOuTelechargerFacture(venteTest, form, fmt, form.designFactureA4);
     }, 200);
   };
@@ -102,7 +113,8 @@ export default function ParametresPage({
   const afficherSucces = (msg: string, _avecToast = false) => {
     setMessageErreur('');
     setMessageSucces(msg);
-    setTimeout(() => setMessageSucces(''), 4000);
+    if (timerSuccesRef.current) clearTimeout(timerSuccesRef.current);
+    timerSuccesRef.current = setTimeout(() => setMessageSucces(''), 4000);
   };
 
   const afficherErreur = (msg: string) => {
@@ -170,7 +182,24 @@ export default function ParametresPage({
             return;
           }
           ctx.drawImage(img, 0, 0, largeur, hauteur);
-          resolve(canvas.toDataURL('image/png'));
+          const pngDataUrl = canvas.toDataURL('image/png');
+          if (pngDataUrl.length <= 380000) {
+            resolve(pngDataUrl);
+            return;
+          }
+          // Repli JPEG avec fond blanc si le PNG dépasse la limite cloud (400 Ko)
+          const canvasJpg = document.createElement('canvas');
+          canvasJpg.width = largeur;
+          canvasJpg.height = hauteur;
+          const ctxJpg = canvasJpg.getContext('2d');
+          if (!ctxJpg) {
+            resolve(pngDataUrl);
+            return;
+          }
+          ctxJpg.fillStyle = '#FFFFFF';
+          ctxJpg.fillRect(0, 0, largeur, hauteur);
+          ctxJpg.drawImage(img, 0, 0, largeur, hauteur);
+          resolve(canvasJpg.toDataURL('image/jpeg', 0.85));
         };
         img.onerror = () => reject(new Error('Image invalide'));
         img.src = String(lecteur.result);

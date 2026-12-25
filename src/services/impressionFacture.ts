@@ -201,14 +201,9 @@ function genererPdfA4(
   doc.setFontSize(8.5);
   doc.setTextColor(51, 65, 85);
   doc.text(`Mode : ${vente.estCredit ? 'Crédit client' : vente.modePaiement}`, 112, y + 11.5);
-  const auteurVente = vente.vendeur || parametres.nomGerant;
   if (vente.estCredit && vente.dateEcheanceCredit) {
     doc.setTextColor(194, 65, 12);
     doc.text(`Échéance : ${formatDateCourte(vente.dateEcheanceCredit)}`, 112, y + 16);
-    doc.setTextColor(51, 65, 85);
-    doc.text(`Établi par : ${auteurVente}`, 112, y + 20.3);
-  } else {
-    doc.text(`Établi par : ${auteurVente}`, 112, y + 18);
   }
 
   // Tableau des articles
@@ -521,8 +516,7 @@ function genererPdfTicketThermique(
       vente.lignes.length * (est58 ? 12 : 11) +
       (vente.estCredit ? 18 : 0) +
       (vente.estCredit && vente.dateEcheanceCredit ? 5 : 0) +
-      (aRemiseTicket ? 9 : 0) +
-      (vente.vendeur ? 4 : 0)
+      (aRemiseTicket ? 9 : 0)
   );
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -575,10 +569,6 @@ function genererPdfTicketThermique(
     doc.setFont('courier', 'bold');
     doc.text(`Échéance: ${formatDateCourte(vente.dateEcheanceCredit)}`, marge, y);
     doc.setFont('courier', 'normal');
-    y += est58 ? 3.5 : 4;
-  }
-  if (vente.vendeur) {
-    doc.text(`Vendeur: ${vente.vendeur}`, marge, y);
     y += est58 ? 3.5 : 4;
   }
 

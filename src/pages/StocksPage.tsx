@@ -1,4 +1,4 @@
-import { FormEvent, useMemo, useRef, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownCircle,
   ArrowUpCircle,
@@ -60,6 +60,13 @@ export default function StocksPage({
   } | null>(null);
   const [plancheSelection, setPlancheSelection] = useState<Record<string, number> | null>(null);
   const inputQteRef = useRef<HTMLInputElement | null>(null);
+  const timerFocusRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerFocusRef.current) clearTimeout(timerFocusRef.current);
+    };
+  }, []);
 
   // Filtres journal des mouvements
   const [rechercheJournal, setRechercheJournal] = useState('');
@@ -88,7 +95,8 @@ export default function StocksPage({
     setErreur('');
     setFiltreProduitSelect('');
     setProduitId(trouve.id);
-    setTimeout(() => inputQteRef.current?.focus(), 60);
+    if (timerFocusRef.current) clearTimeout(timerFocusRef.current);
+    timerFocusRef.current = setTimeout(() => inputQteRef.current?.focus(), 60);
     return trouve;
   };
 
@@ -149,7 +157,7 @@ export default function StocksPage({
       signaleErreur('Veuillez sélectionner un produit.');
       return;
     }
-    if (Number.isNaN(qte) || qte <= 0) {
+    if (!Number.isFinite(qte) || qte <= 0) {
       signaleErreur('La quantité doit être supérieure à 0.');
       return;
     }

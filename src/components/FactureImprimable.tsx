@@ -258,12 +258,6 @@ export default function FactureImprimable({
                     </span>
                   </div>
                 )}
-                <div className="mt-0.5 text-xs text-slate-600">
-                  Établi par :{' '}
-                  <span className="font-semibold">
-                    {vente.vendeur || parametres.nomGerant}
-                  </span>
-                </div>
               </div>
             </div>
 
@@ -460,9 +454,6 @@ export default function FactureImprimable({
                   · Échéance : {formatDateCourte(vente.dateEcheanceCredit)}
                 </span>
               )}
-              {vente.vendeur && (
-                <span className="ml-2 text-slate-500">· Par : {vente.vendeur}</span>
-              )}
             </div>
             <div className="text-slate-600">{nbArticles} article(s)</div>
           </div>
@@ -612,12 +603,6 @@ export default function FactureImprimable({
               <div className="flex justify-between gap-2 font-bold">
                 <span>Échéance:</span>
                 <span>{formatDateCourte(vente.dateEcheanceCredit)}</span>
-              </div>
-            )}
-            {vente.vendeur && (
-              <div className="flex justify-between gap-2">
-                <span>Vendeur:</span>
-                <span>{vente.vendeur}</span>
               </div>
             )}
           </div>
