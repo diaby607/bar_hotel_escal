@@ -41,7 +41,7 @@ export default function StocksPage({
   produits,
   mouvements,
   devise = 'FCFA',
-  nomBoutique = 'FLASH-SHOP',
+  nomBoutique = 'BAR ESCAL',
   onEnregistrerMouvement,
   onEnregistrerMouvementsLot,
 }: StocksPageProps) {

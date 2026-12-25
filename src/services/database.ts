@@ -11,6 +11,17 @@ const CLE_IDB = 'etat_courant';
  * Fusionne proprement les données lues avec la structure initiale par défaut.
  */
 function normaliserBase(parsed: Partial<BaseDonnees>): BaseDonnees {
+  const paramsFusionnes = {
+    ...DONNEES_INITIALES.parametres,
+    ...(parsed.parametres ?? {}),
+  };
+  const nomBoutique =
+    paramsFusionnes.nomBoutique === 'FLASH-SHOP' ? 'BAR ESCAL' : paramsFusionnes.nomBoutique;
+  const sousTitre =
+    paramsFusionnes.sousTitre === 'Matériels Électroniques'
+      ? 'Boissons & Jus'
+      : paramsFusionnes.sousTitre;
+
   return {
     categories: parsed.categories ?? DONNEES_INITIALES.categories,
     produits: assurerCodesQrProduits(parsed.produits ?? DONNEES_INITIALES.produits),
@@ -20,8 +31,9 @@ function normaliserBase(parsed: Partial<BaseDonnees>): BaseDonnees {
     apportsCaisse: Array.isArray(parsed.apportsCaisse) ? parsed.apportsCaisse : [],
     utilisateurs: parsed.utilisateurs ?? DONNEES_INITIALES.utilisateurs,
     parametres: {
-      ...DONNEES_INITIALES.parametres,
-      ...(parsed.parametres ?? {}),
+      ...paramsFusionnes,
+      nomBoutique,
+      sousTitre,
       theme: parsed.parametres?.theme === 'sombre' ? 'sombre' : 'clair',
     },
   };

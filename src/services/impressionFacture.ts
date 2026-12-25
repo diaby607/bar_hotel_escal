@@ -140,7 +140,7 @@ function genererPdfA4(
   doc.setTextColor(palette.enteteTitre[0], palette.enteteTitre[1], palette.enteteTitre[2]);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(17);
-  doc.text(parametres.nomBoutique || 'FLASH-SHOP', xTitre, 15);
+  doc.text(parametres.nomBoutique || 'BAR ESCAL', xTitre, 15);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
@@ -380,7 +380,7 @@ function genererPdfA5(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(13);
   doc.setTextColor(10, 48, 114);
-  doc.text(parametres.nomBoutique || 'FLASH-SHOP', xBoutique, 14.5);
+  doc.text(parametres.nomBoutique || 'BAR ESCAL', xBoutique, 14.5);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
@@ -542,7 +542,7 @@ function genererPdfTicketThermique(
   doc.setFont('courier', 'bold');
   doc.setFontSize(est58 ? 9.5 : 11);
   doc.setTextColor(0, 0, 0);
-  doc.text((parametres.nomBoutique || 'FLASH-SHOP').toUpperCase(), centre, y, { align: 'center' });
+  doc.text((parametres.nomBoutique || 'BAR ESCAL').toUpperCase(), centre, y, { align: 'center' });
   y += est58 ? 3.8 : 4.2;
 
   doc.setFont('courier', 'normal');

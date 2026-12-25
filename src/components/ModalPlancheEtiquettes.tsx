@@ -24,7 +24,7 @@ export default function ModalPlancheEtiquettes({
   ouvert,
   produits,
   devise,
-  nomBoutique = 'FLASH-SHOP',
+  nomBoutique = 'BAR ESCAL',
   selectionInitiale,
   onFermer,
 }: ModalPlancheEtiquettesProps) {
@@ -145,7 +145,7 @@ export default function ModalPlancheEtiquettes({
       const nb = await telechargerPlancheQrPersonnaliseePdf(
         entrees,
         devise,
-        nomBoutique.trim() || 'FLASH-SHOP',
+        nomBoutique.trim() || 'BAR ESCAL',
         {
           format,
           afficherPrix,

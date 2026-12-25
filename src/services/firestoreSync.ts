@@ -367,7 +367,7 @@ function sanitizeUtilisateur(u: Utilisateur) {
 function sanitizeParametresPublics(p: ParametresBoutique) {
   const out: Record<string, unknown> = {
     shopId: SHOP_ID,
-    nomBoutique: nonEmptyTrunc(p.nomBoutique, 'FLASH-SHOP', 120),
+    nomBoutique: nonEmptyTrunc(p.nomBoutique, 'BAR ESCAL', 120),
     sousTitre: trunc(p.sousTitre, 160),
     telephone: trunc(p.telephone, 60),
     adresse: trunc(p.adresse, 200),
@@ -485,7 +485,7 @@ export async function initialiserBoutiqueCloud(user: User, baseLocale: BaseDonne
       return;
     }
 
-    const nomBoutique = nonEmptyTrunc(baseLocale.parametres.nomBoutique, 'FLASH-SHOP', 120);
+    const nomBoutique = nonEmptyTrunc(baseLocale.parametres.nomBoutique, 'BAR ESCAL', 120);
     if (!snap.exists()) {
       await setDoc(shopRef(), {
         shopId: SHOP_ID,
@@ -521,7 +521,7 @@ export async function initialiserBoutiqueCloud(user: User, baseLocale: BaseDonne
 export async function pousserBaseVersCloud(base: BaseDonnees, user?: User | null): Promise<void> {
   const path = `shops/${SHOP_ID}`;
   try {
-    const nomBoutique = nonEmptyTrunc(base.parametres.nomBoutique, 'FLASH-SHOP', 120);
+    const nomBoutique = nonEmptyTrunc(base.parametres.nomBoutique, 'BAR ESCAL', 120);
     let shopExiste = false;
     let dejaSeeded = false;
     const snap = await getDoc(shopRef());

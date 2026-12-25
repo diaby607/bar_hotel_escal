@@ -58,7 +58,7 @@ function creerPdfRapport(rapport: DonneesRapportPeriode, logo: LogoPdfResolu | n
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(16);
-  doc.text(parametres.nomBoutique || 'FLASH-SHOP', xTitre, 14);
+  doc.text(parametres.nomBoutique || 'BAR ESCAL', xTitre, 14);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);

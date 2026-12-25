@@ -1,5 +1,5 @@
 /**
- * Identifiants des écrans de l'application FLASH-SHOP.
+ * Identifiants des écrans de l'application BAR ESCAL.
  */
 export type PageId =
   | 'dashboard'
@@ -52,7 +52,7 @@ export interface SessionUtilisateur {
 export type StatutStock = 'en_stock' | 'stock_faible' | 'rupture';
 
 /**
- * Représente une catégorie de matériels électroniques.
+ * Représente une catégorie de boissons et jus.
  */
 export interface Categorie {
   id: string;

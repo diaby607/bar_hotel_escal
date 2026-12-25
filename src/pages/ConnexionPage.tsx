@@ -146,10 +146,12 @@ export default function ConnexionPage({
     }
   };
 
-  const nomBoutique = parametres.nomBoutique || 'FLASH-SHOP';
+  const nomBoutique = parametres.nomBoutique || 'BAR ESCAL';
   const indexTiret = nomBoutique.indexOf('-');
-  const titreDebut = indexTiret > 0 ? nomBoutique.slice(0, indexTiret) : nomBoutique;
-  const titreFin = indexTiret > 0 ? nomBoutique.slice(indexTiret) : '';
+  const indexEspace = nomBoutique.indexOf(' ');
+  const indexCoupe = indexTiret > 0 ? indexTiret : indexEspace;
+  const titreDebut = indexCoupe > 0 ? nomBoutique.slice(0, indexCoupe) : nomBoutique;
+  const titreFin = indexCoupe > 0 ? nomBoutique.slice(indexCoupe) : '';
 
   return (
     <div className="pt-safe pb-safe relative flex min-h-[100dvh] items-center justify-center overflow-x-clip overflow-y-auto bg-[#020E2E] p-4 sm:p-6">

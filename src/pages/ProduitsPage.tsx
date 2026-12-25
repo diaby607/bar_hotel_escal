@@ -67,7 +67,7 @@ export default function ProduitsPage({
   produits,
   categories,
   devise,
-  nomBoutique = 'FLASH-SHOP',
+  nomBoutique = 'BAR ESCAL',
   lectureSeule = false,
   onAjouterProduit,
   onModifierProduit,

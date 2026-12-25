@@ -10,8 +10,8 @@ import {
 import { ParametresBoutique, Vente } from '../types';
 
 const parametresBase: ParametresBoutique = {
-  nomBoutique: 'FLASH-SHOP',
-  sousTitre: 'Matériels Électroniques',
+  nomBoutique: 'BAR ESCAL',
+  sousTitre: 'Boissons & Jus',
   telephone: '+223 76 12 34 56',
   adresse: 'Bamako - Mali',
   nomGerant: 'Admin',

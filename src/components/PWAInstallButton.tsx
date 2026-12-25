@@ -42,7 +42,7 @@ export default function PWAInstallButton() {
             <div className="pb-safe max-h-[90dvh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-xl dark:border dark:border-slate-800 dark:bg-slate-900">
               <div className="mb-3 flex items-center justify-between">
                 <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  Installer FLASH-SHOP sur iPhone
+                  Installer BAR ESCAL sur iPhone
                 </h3>
                 <button
                   type="button"

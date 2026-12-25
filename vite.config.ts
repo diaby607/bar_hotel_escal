@@ -21,10 +21,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'FLASH-SHOP — Gestion de Boutique',
-          short_name: 'FLASH-SHOP',
+          name: 'BAR ESCAL — Boissons & Jus',
+          short_name: 'BAR ESCAL',
           description:
-            'Application de gestion de stock, produits et caisse pour boutique électronique.',
+            'Application de gestion de stock, boissons, jus et caisse pour BAR ESCAL.',
           theme_color: '#0A3072',
           background_color: '#061E4A',
           display: 'standalone',

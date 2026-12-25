@@ -23,12 +23,12 @@ import {
 } from '../utils/format';
 
 function nomFichierExport(nomBoutique: string, extension: 'xlsx' | 'docx'): string {
-  const propre = (nomBoutique || 'FLASH-SHOP')
+  const propre = (nomBoutique || 'BAR ESCAL')
     .trim()
     .replace(/[^a-zA-Z0-9_-]+/g, '_')
     .replace(/^_+|_+$/g, '');
   const dateJour = new Date().toISOString().slice(0, 10);
-  return `${propre || 'FLASH-SHOP'}_donnees_${dateJour}.${extension}`;
+  return `${propre || 'BAR ESCAL'}_donnees_${dateJour}.${extension}`;
 }
 
 function libelleStatutStock(stock: number, seuil: number): string {
@@ -443,7 +443,7 @@ export async function exporterDonneesWord(donnees: BaseDonnees): Promise<void> {
       spacing: { after: 60 },
       children: [
         new TextRun({
-          text: parametres.nomBoutique || 'FLASH-SHOP',
+          text: parametres.nomBoutique || 'BAR ESCAL',
           bold: true,
           size: 36,
           color: COULEUR_PRIMAIRE,

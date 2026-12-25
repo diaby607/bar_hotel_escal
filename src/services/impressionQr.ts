@@ -127,7 +127,7 @@ function valeurCodeBarreProduit(produit: Produit): string {
 export async function genererEtiquetteQrPngDataUrl(
   produit: Produit,
   devise: string,
-  nomBoutique = 'FLASH-SHOP',
+  nomBoutique = 'BAR ESCAL',
   options?: OptionsEtiquetteQr
 ): Promise<string> {
   const opts = resoudreOptions(options);
@@ -159,7 +159,7 @@ export async function genererEtiquetteQrPngDataUrl(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(
-      tronquerTexteCanvas(ctx, (nomBoutique || 'FLASH-SHOP').toUpperCase(), canvas.width - 80),
+      tronquerTexteCanvas(ctx, (nomBoutique || 'BAR ESCAL').toUpperCase(), canvas.width - 80),
       canvas.width / 2,
       47
     );
@@ -243,7 +243,7 @@ export async function genererEtiquetteQrPngDataUrl(
 export async function telechargerEtiquetteQrPng(
   produit: Produit,
   devise: string,
-  nomBoutique = 'FLASH-SHOP',
+  nomBoutique = 'BAR ESCAL',
   options?: OptionsEtiquetteQr
 ): Promise<void> {
   const dataUrl = await genererEtiquetteQrPngDataUrl(produit, devise, nomBoutique, options);
@@ -294,7 +294,7 @@ function dessinerEtiquetteDansPdf(
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(estThermique ? 5.2 : compact ? 5.4 : 6.5);
-    const boutiqueTxt = nettoyerTextePdf((nomBoutique || 'FLASH-SHOP').toUpperCase());
+    const boutiqueTxt = nettoyerTextePdf((nomBoutique || 'BAR ESCAL').toUpperCase());
     doc.text(boutiqueTxt.slice(0, compact ? 20 : 28), centreX, y + 0.6 + hBandeau * 0.68, {
       align: 'center',
     });
@@ -406,7 +406,7 @@ function dessinerEtiquetteDansPdf(
 export async function telechargerPlancheQrPersonnaliseePdf(
   entrees: ReadonlyArray<EntreeImpressionEtiquette>,
   devise: string,
-  nomBoutique = 'FLASH-SHOP',
+  nomBoutique = 'BAR ESCAL',
   options?: OptionsEtiquetteQr,
   nomFichier?: string
 ): Promise<number> {
@@ -528,7 +528,7 @@ export async function telechargerPlancheQrPersonnaliseePdf(
 export async function telechargerPlancheQrPdf(
   produits: ReadonlyArray<Produit>,
   devise: string,
-  nomBoutique = 'FLASH-SHOP',
+  nomBoutique = 'BAR ESCAL',
   exemplairesParProduit = 1,
   nomFichier?: string,
   options?: OptionsEtiquetteQr
@@ -548,7 +548,7 @@ export async function telechargerPlancheQrPdf(
 export async function imprimerOuTelechargerEtiquetteQr(
   produit: Produit,
   devise: string,
-  nomBoutique = 'FLASH-SHOP',
+  nomBoutique = 'BAR ESCAL',
   exemplaires = 1,
   options?: OptionsEtiquetteQr
 ): Promise<'print' | 'pdf_download'> {
