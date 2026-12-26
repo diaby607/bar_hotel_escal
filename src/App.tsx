@@ -71,6 +71,39 @@ import {
 } from './types';
 import { genererId, getStatutStock } from './utils/format';
 
+const CLE_VERROU_CONNEXION = 'flash_shop_verrou_connexion';
+
+const estVerrouille = (): boolean => {
+  try {
+    return localStorage.getItem(CLE_VERROU_CONNEXION) === '1';
+  } catch {
+    return false;
+  }
+};
+
+const definirVerrou = (verrouille: boolean): void => {
+  try {
+    if (verrouille) {
+      localStorage.setItem(CLE_VERROU_CONNEXION, '1');
+    } else {
+      localStorage.removeItem(CLE_VERROU_CONNEXION);
+    }
+  } catch {
+    // Ignoré si le stockage local est bloqué
+  }
+};
+
+type CacheSnapshotsCloud = {
+  categories?: Categorie[];
+  produits?: Produit[];
+  ventes?: Vente[];
+  mouvementsStock?: MouvementStock[];
+  depenses?: Depense[];
+  apportsCaisse?: ApportCaisse[];
+  parametres?: Partial<ParametresBoutique>;
+  utilisateurs?: Utilisateur[];
+};
+
 export default function App() {
   const toast = useToast();
   // Chargement initial de la base locale et de la session
@@ -84,6 +117,7 @@ export default function App() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [authInitialise, setAuthInitialise] = useState(false);
   const [cloudActif, setCloudActif] = useState(false);
+  const [cloudConnexionEnCours, setCloudConnexionEnCours] = useState(false);
   const [cloudEstAdmin, setCloudEstAdmin] = useState(false);
   const [googleEnCours, setGoogleEnCours] = useState(false);
   const [googleErreur, setGoogleErreur] = useState('');
@@ -164,8 +198,59 @@ export default function App() {
   const cloudEstAdminRef = useRef(cloudEstAdmin);
   cloudEstAdminRef.current = cloudEstAdmin;
   const codeMaitreCloudRef = useRef<string | undefined>(undefined);
+  const dernierSnapshotCloudRef = useRef<CacheSnapshotsCloud>({});
+  const activerSyncRef = useRef<((user: User) => Promise<void>) | null>(null);
+  const arreterEcouteRef = useRef<(() => void) | null>(null);
   const fileTimerRef = useRef<number | null>(null);
   const tentativeBackoffRef = useRef<number>(0);
+
+  const appliquerSnapshotsDiffere = () => {
+    const cache = dernierSnapshotCloudRef.current;
+    const bloquees = collectionsAvecActionsEnAttente();
+    const aAppliquer: Partial<BaseDonnees> = {};
+    let modifie = false;
+
+    const cles = [
+      'categories',
+      'produits',
+      'ventes',
+      'mouvementsStock',
+      'depenses',
+      'apportsCaisse',
+      'utilisateurs',
+    ] as const;
+
+    for (const cle of cles) {
+      if (cache[cle] !== undefined && !bloquees.has(cle)) {
+        (aAppliquer as Record<string, unknown>)[cle] = cache[cle];
+        delete cache[cle];
+        modifie = true;
+      }
+    }
+
+    const paramsCache =
+      cache.parametres !== undefined && !bloquees.has('parametres') ? cache.parametres : undefined;
+    if (paramsCache) {
+      delete cache.parametres;
+      modifie = true;
+    }
+
+    if (!modifie) return;
+
+    setDonnees((prev) => ({
+      ...prev,
+      ...aAppliquer,
+      ...(paramsCache
+        ? {
+            parametres: {
+              ...prev.parametres,
+              ...paramsCache,
+              codeMaitreAdmin: codeMaitreCloudRef.current ?? prev.parametres.codeMaitreAdmin,
+            },
+          }
+        : {}),
+    }));
+  };
 
   const annulerTimerFile = () => {
     if (fileTimerRef.current !== null) {
@@ -206,6 +291,9 @@ export default function App() {
       setActionsEnAttente(resultat.restantes);
       if (resultat.erreursPermanentes.length > 0) {
         toast.erreur('Erreur cloud', resultat.erreursPermanentes[0]);
+      }
+      if (resultat.reussies > 0 || resultat.restantes === 0) {
+        appliquerSnapshotsDiffere();
       }
       if (resultat.reussies > 0 && resultat.restantes === 0) {
         tentativeBackoffRef.current = 0;
@@ -327,23 +415,25 @@ export default function App() {
     };
 
     const planifierReconnexion = () => {
-      if (annule || !utilisateurCourant || retryTimer !== null) return;
+      if (annule || !utilisateurCourant || estVerrouille() || retryTimer !== null) return;
       retryTimer = window.setTimeout(() => {
         retryTimer = null;
-        if (!annule && utilisateurCourant) {
+        if (!annule && utilisateurCourant && !estVerrouille()) {
           void activerSynchronisation(utilisateurCourant);
         }
       }, 5000);
     };
 
     const activerSynchronisation = async (user: User) => {
-      if (annule || tentativeEnCours) return;
+      if (annule || tentativeEnCours || estVerrouille()) return;
+      utilisateurCourant = user;
       tentativeEnCours = true;
+      setCloudConnexionEnCours(true);
       arreterEcoute();
 
       try {
         const acces = await verifierAccesBoutique(user);
-        if (annule || utilisateurCourant?.uid !== user.uid) return;
+        if (annule || estVerrouille() || utilisateurCourant?.uid !== user.uid) return;
 
         if (acces.statut === 'erreur_reseau') {
           setCloudActif(false);
@@ -373,7 +463,7 @@ export default function App() {
         // Initialise ou termine le seeding de la boutique cloud une seule fois (admin uniquement)
         if (acces.isShopAdmin) {
           const etat = await etatBoutiqueCloud();
-          if (annule || utilisateurCourant?.uid !== user.uid) return;
+          if (annule || estVerrouille() || utilisateurCourant?.uid !== user.uid) return;
           if (etat === 'erreur') {
             setCloudActif(false);
             setGoogleErreur('Cloud momentanément inaccessible — reconnexion automatique...');
@@ -386,9 +476,10 @@ export default function App() {
           }
         }
 
-        if (annule || utilisateurCourant?.uid !== user.uid) return;
+        if (annule || estVerrouille() || utilisateurCourant?.uid !== user.uid) return;
 
-        // Connecte automatiquement la session applicative alignée sur le compte Google vérifié
+        // Crée la session applicative depuis le compte Google uniquement si aucune session locale n'est déjà ouverte
+        // (préserve le rôle caissier/comptable/admin choisi lors de la connexion par identifiant)
         const sessionPrecedente = sessionRef.current;
         const nouvelleSession: SessionUtilisateur = {
           id: user.uid,
@@ -396,14 +487,17 @@ export default function App() {
           nomUtilisateur: user.email?.split('@')[0] || acces.nom,
           role: acces.role,
         };
-        const roleOuCompteChange =
-          !sessionPrecedente ||
-          sessionPrecedente.id !== user.uid ||
-          sessionPrecedente.role !== acces.role ||
-          sessionPrecedente.nom !== acces.nom;
-        if (roleOuCompteChange) {
+        if (!sessionPrecedente) {
+          sessionRef.current = nouvelleSession;
           setSession(nouvelleSession);
-          if (!sessionPrecedente || sessionPrecedente.role !== acces.role) {
+          setPageActive(getPageDefautRole(nouvelleSession.role));
+        } else if (
+          sessionPrecedente.id === user.uid &&
+          (sessionPrecedente.role !== acces.role || sessionPrecedente.nom !== acces.nom)
+        ) {
+          sessionRef.current = nouvelleSession;
+          setSession(nouvelleSession);
+          if (sessionPrecedente.role !== acces.role) {
             setPageActive(getPageDefautRole(nouvelleSession.role));
           }
         }
@@ -411,34 +505,62 @@ export default function App() {
         setCloudActif(true);
 
         // Abonnement temps réel à toutes les collections partagées
-        // Préserve les collections ayant des actions hors-ligne en attente tant que la file n'est pas vidée
+        // Met en cache les snapshots reçus pendant le vidage de la file hors-ligne pour ne perdre aucune mise à jour distante
         desabonnerTempsReel = abonnerBoutiqueTempsReel(acces.isShopAdmin, {
           onCategories: (categories) => {
-            if (collectionsAvecActionsEnAttente().has('categories')) return;
+            if (collectionsAvecActionsEnAttente().has('categories')) {
+              dernierSnapshotCloudRef.current.categories = categories;
+              return;
+            }
+            delete dernierSnapshotCloudRef.current.categories;
             setDonnees((prev) => ({ ...prev, categories }));
           },
           onProduits: (produits) => {
-            if (collectionsAvecActionsEnAttente().has('produits')) return;
+            if (collectionsAvecActionsEnAttente().has('produits')) {
+              dernierSnapshotCloudRef.current.produits = produits;
+              return;
+            }
+            delete dernierSnapshotCloudRef.current.produits;
             setDonnees((prev) => ({ ...prev, produits }));
           },
           onVentes: (ventes) => {
-            if (collectionsAvecActionsEnAttente().has('ventes')) return;
+            if (collectionsAvecActionsEnAttente().has('ventes')) {
+              dernierSnapshotCloudRef.current.ventes = ventes;
+              return;
+            }
+            delete dernierSnapshotCloudRef.current.ventes;
             setDonnees((prev) => ({ ...prev, ventes }));
           },
           onMouvements: (mouvementsStock) => {
-            if (collectionsAvecActionsEnAttente().has('mouvementsStock')) return;
+            if (collectionsAvecActionsEnAttente().has('mouvementsStock')) {
+              dernierSnapshotCloudRef.current.mouvementsStock = mouvementsStock;
+              return;
+            }
+            delete dernierSnapshotCloudRef.current.mouvementsStock;
             setDonnees((prev) => ({ ...prev, mouvementsStock }));
           },
           onDepenses: (depenses) => {
-            if (collectionsAvecActionsEnAttente().has('depenses')) return;
+            if (collectionsAvecActionsEnAttente().has('depenses')) {
+              dernierSnapshotCloudRef.current.depenses = depenses;
+              return;
+            }
+            delete dernierSnapshotCloudRef.current.depenses;
             setDonnees((prev) => ({ ...prev, depenses }));
           },
           onApports: (apportsCaisse) => {
-            if (collectionsAvecActionsEnAttente().has('apportsCaisse')) return;
+            if (collectionsAvecActionsEnAttente().has('apportsCaisse')) {
+              dernierSnapshotCloudRef.current.apportsCaisse = apportsCaisse;
+              return;
+            }
+            delete dernierSnapshotCloudRef.current.apportsCaisse;
             setDonnees((prev) => ({ ...prev, apportsCaisse }));
           },
           onParametres: (parametres) => {
-            if (collectionsAvecActionsEnAttente().has('parametres')) return;
+            if (collectionsAvecActionsEnAttente().has('parametres')) {
+              dernierSnapshotCloudRef.current.parametres = parametres;
+              return;
+            }
+            delete dernierSnapshotCloudRef.current.parametres;
             setDonnees((prev) => ({
               ...prev,
               parametres: {
@@ -461,7 +583,11 @@ export default function App() {
             }
           },
           onUtilisateurs: (utilisateurs) => {
-            if (collectionsAvecActionsEnAttente().has('utilisateurs')) return;
+            if (collectionsAvecActionsEnAttente().has('utilisateurs')) {
+              dernierSnapshotCloudRef.current.utilisateurs = utilisateurs;
+              return;
+            }
+            delete dernierSnapshotCloudRef.current.utilisateurs;
             setDonnees((prev) => ({ ...prev, utilisateurs }));
           },
           onEmailsAutorises: (liste) => {
@@ -486,8 +612,14 @@ export default function App() {
         }
       } finally {
         tentativeEnCours = false;
+        if (!annule) {
+          setCloudConnexionEnCours(false);
+        }
       }
     };
+
+    activerSyncRef.current = activerSynchronisation;
+    arreterEcouteRef.current = arreterEcoute;
 
     const unsubAuth = onAuthStateChanged(auth, (user) => {
       arreterEcoute();
@@ -495,9 +627,18 @@ export default function App() {
       setFirebaseUser(user);
 
       if (!user) {
+        dernierSnapshotCloudRef.current = {};
         setCloudActif(false);
+        setCloudConnexionEnCours(false);
         setCloudEstAdmin(false);
         setEmailsAutorises([]);
+        setAuthInitialise(true);
+        return;
+      }
+
+      if (estVerrouille()) {
+        setCloudActif(false);
+        setCloudConnexionEnCours(false);
         setAuthInitialise(true);
         return;
       }
@@ -506,7 +647,7 @@ export default function App() {
     });
 
     const surRetourReseau = () => {
-      if (utilisateurCourant && !cloudActifRef.current) {
+      if (utilisateurCourant && !cloudActifRef.current && !estVerrouille()) {
         annulerRetry();
         void activerSynchronisation(utilisateurCourant);
       }
@@ -516,6 +657,8 @@ export default function App() {
 
     return () => {
       annule = true;
+      activerSyncRef.current = null;
+      arreterEcouteRef.current = null;
       window.removeEventListener('online', surRetourReseau);
       arreterEcoute();
       unsubAuth();
@@ -560,22 +703,7 @@ export default function App() {
   );
 
   // --- Authentification ---
-  const gererConnexion = (nomUtilisateur: string, motDePasse: string): boolean => {
-    const nouvelleSession = authentifierUtilisateur(
-      nomUtilisateur,
-      motDePasse,
-      donnees.utilisateurs,
-      donnees.parametres.codeMaitreAdmin
-    );
-    if (!nouvelleSession) {
-      return false;
-    }
-    setSession(nouvelleSession);
-    setPageActive(getPageDefautRole(nouvelleSession.role));
-    return true;
-  };
-
-  const gererConnexionGoogle = async () => {
+  const gererConnexionGoogle = async (options?: { silencieuxSiBloque?: boolean }) => {
     setGoogleEnCours(true);
     setGoogleErreur('');
     try {
@@ -590,25 +718,72 @@ export default function App() {
         setGoogleErreur(msg);
         toast.erreur('Domaine non autorisé', msg);
       } else if (code === 'auth/popup-blocked') {
-        const msg = 'Fenêtre Google bloquée par le navigateur. Autorisez les pop-ups puis réessayez.';
+        const msg = 'Fenêtre Google bloquée par le navigateur. Autorisez les pop-ups puis cliquez sur Connecter Google.';
         setGoogleErreur(msg);
-        toast.erreur('Pop-up bloquée', msg);
+        if (!options?.silencieuxSiBloque) {
+          toast.erreur('Pop-up bloquée', msg);
+        }
       } else {
         const msg = 'La connexion Google a échoué. Réessayez.';
         setGoogleErreur(msg);
-        toast.erreur('Connexion Google', msg);
+        if (!options?.silencieuxSiBloque) {
+          toast.erreur('Connexion Google', msg);
+        }
       }
     } finally {
       setGoogleEnCours(false);
     }
   };
 
+  const gererConnexion = (nomUtilisateur: string, motDePasse: string): boolean => {
+    const nouvelleSession = authentifierUtilisateur(
+      nomUtilisateur,
+      motDePasse,
+      donnees.utilisateurs,
+      donnees.parametres.codeMaitreAdmin
+    );
+    if (!nouvelleSession) {
+      return false;
+    }
+    definirVerrou(false);
+    sessionRef.current = nouvelleSession;
+    setSession(nouvelleSession);
+    setPageActive(getPageDefautRole(nouvelleSession.role));
+
+    // Active immédiatement la synchronisation cloud dès la connexion
+    if (auth.currentUser) {
+      if (!cloudActifRef.current) {
+        void activerSyncRef.current?.(auth.currentUser);
+      }
+    } else if (typeof navigator !== 'undefined' && navigator.onLine) {
+      void gererConnexionGoogle({ silencieuxSiBloque: true });
+    }
+    return true;
+  };
+
   const gererDeconnexion = () => {
+    // Verrouille la session locale sans supprimer le lien Google afin que
+    // la prochaine connexion réactive automatiquement la synchronisation.
+    definirVerrou(true);
+    arreterEcouteRef.current?.();
+    setCloudActif(false);
+    setCloudConnexionEnCours(false);
+    sessionRef.current = null;
     setSession(null);
     setMenuMobileOuvert(false);
+  };
+
+  const gererDeconnexionCloud = async () => {
+    arreterEcouteRef.current?.();
+    dernierSnapshotCloudRef.current = {};
+    setCloudActif(false);
+    setCloudConnexionEnCours(false);
+    setCloudEstAdmin(false);
+    setEmailsAutorises([]);
     if (auth.currentUser) {
-      void signOut(auth);
+      await signOut(auth);
     }
+    toast.succes('Cloud déconnecté', 'Vous pouvez maintenant relier un autre compte Google.');
   };
 
   const changerPage = (page: PageId) => {
@@ -1078,32 +1253,44 @@ export default function App() {
         />
 
         <main className="flex-1 p-2.5 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:p-4 lg:pb-4">
-          {(syncFileEnCours || !enLigne || actionsEnAttente > 0 || (authInitialise && !cloudActif)) && (
+          {(syncFileEnCours ||
+            cloudConnexionEnCours ||
+            googleEnCours ||
+            !enLigne ||
+            actionsEnAttente > 0 ||
+            (authInitialise && !cloudActif)) && (
             <div className="no-print mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
               <span className="min-w-0 font-medium">
-                {syncFileEnCours
-                  ? `Synchronisation de ${actionsEnAttente} action(s) en cours...`
-                  : !enLigne
-                    ? actionsEnAttente > 0
-                      ? `Hors ligne — ${actionsEnAttente} action(s) en attente (reprise auto)`
-                      : 'Mode hors ligne — reprise automatique dès le retour du réseau'
-                    : authInitialise && !cloudActif
-                      ? googleErreur ||
-                        (actionsEnAttente > 0
-                          ? `${actionsEnAttente} action(s) en attente — connectez Google pour synchroniser`
-                          : 'Mode local : connectez Google une fois pour la synchronisation automatique.')
-                      : `${actionsEnAttente} action(s) en attente de synchronisation...`}
+                {cloudConnexionEnCours || googleEnCours
+                  ? 'Connexion au cloud en cours...'
+                  : syncFileEnCours
+                    ? `Synchronisation de ${actionsEnAttente} action(s) en cours...`
+                    : !enLigne
+                      ? actionsEnAttente > 0
+                        ? `Hors ligne — ${actionsEnAttente} action(s) en attente (reprise auto)`
+                        : 'Mode hors ligne — reprise automatique dès le retour du réseau'
+                      : authInitialise && !cloudActif
+                        ? googleErreur ||
+                          (actionsEnAttente > 0
+                            ? `${actionsEnAttente} action(s) en attente — connectez Google pour synchroniser`
+                            : 'Mode local : connectez Google une fois pour activer la synchronisation automatique.')
+                        : `${actionsEnAttente} action(s) en attente de synchronisation...`}
               </span>
-              {authInitialise && !cloudActif && !firebaseUser && enLigne && (
-                <button
-                  type="button"
-                  disabled={googleEnCours}
-                  onClick={() => void gererConnexionGoogle()}
-                  className="inline-flex h-7 shrink-0 items-center justify-center rounded-md bg-[#0A3072] px-2.5 text-xs font-semibold text-white hover:bg-blue-900 disabled:opacity-60"
-                >
-                  {googleEnCours ? 'Connexion...' : 'Connecter Google'}
-                </button>
-              )}
+              {authInitialise &&
+                !cloudActif &&
+                !firebaseUser &&
+                !cloudConnexionEnCours &&
+                !googleEnCours &&
+                enLigne && (
+                  <button
+                    type="button"
+                    disabled={googleEnCours}
+                    onClick={() => void gererConnexionGoogle()}
+                    className="inline-flex h-7 shrink-0 items-center justify-center rounded-md bg-[#0A3072] px-2.5 text-xs font-semibold text-white hover:bg-blue-900 disabled:opacity-60"
+                  >
+                    Connecter Google
+                  </button>
+                )}
             </div>
           )}
 
@@ -1234,6 +1421,7 @@ export default function App() {
               cloudEmail={firebaseUser?.email ?? null}
               cloudEstAdmin={cloudEstAdmin}
               onConnexionGoogle={gererConnexionGoogle}
+              onDeconnecterCloud={gererDeconnexionCloud}
               onPousserLocalVersCloud={() => pousserBaseVersCloud(donneesRef.current, firebaseUser)}
             />
           )}

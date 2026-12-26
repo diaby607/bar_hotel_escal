@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
   FileText,
   ImagePlus,
+  LogOut,
   Moon,
   Palette,
   Printer,
@@ -41,6 +42,7 @@ interface ParametresPageProps {
   cloudEmail?: string | null;
   cloudEstAdmin?: boolean;
   onConnexionGoogle?: () => Promise<void>;
+  onDeconnecterCloud?: () => Promise<void>;
   onPousserLocalVersCloud?: () => Promise<void>;
 }
 
@@ -52,6 +54,7 @@ export default function ParametresPage({
   cloudEmail = null,
   cloudEstAdmin = false,
   onConnexionGoogle,
+  onDeconnecterCloud,
   onPousserLocalVersCloud,
 }: ParametresPageProps) {
   const [form, setForm] = useState<ParametresBoutique>(donnees.parametres);
@@ -308,6 +311,16 @@ export default function ParametresPage({
               >
                 <Upload className="h-4 w-4 shrink-0" />
                 {pushCloudEnCours ? 'Envoi...' : 'Importer base locale'}
+              </button>
+            )}
+            {cloudActif && onDeconnecterCloud && (
+              <button
+                type="button"
+                onClick={() => void onDeconnecterCloud()}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-red-900/60 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+              >
+                <LogOut className="h-4 w-4 shrink-0" />
+                Déconnecter
               </button>
             )}
           </div>
