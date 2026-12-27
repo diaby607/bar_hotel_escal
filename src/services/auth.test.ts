@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  authentifierUtilisateur,
+  authentifierUtilisateurAsync,
   peutAccederPage,
-  validerUtilisateurForm,
+  validerUtilisateurFormAsync,
 } from './auth';
+import { hacherMotDePasse } from './securite';
 import { Utilisateur } from '../types';
 
 const utilisateursMock: Utilisateur[] = [
@@ -30,15 +31,15 @@ test('peutAccederPage accorde utilisateurs et parametres aux admins uniquement',
   assert.equal(peutAccederPage('caissier', 'parametres'), false);
 });
 
-test('validerUtilisateurForm refuse les champs vides, admin reserve, doublons et code maitre', () => {
-  assert.equal(validerUtilisateurForm('', 'abc', utilisateursMock).valide, false);
-  assert.equal(validerUtilisateurForm('  @Admin ', 'abc', utilisateursMock).valide, false);
-  assert.equal(validerUtilisateurForm('IBRAHIM.COMPTA', 'abc', utilisateursMock).valide, false);
-  assert.equal(validerUtilisateurForm('fatou', '00223', utilisateursMock).valide, false);
+test('validerUtilisateurFormAsync refuse les champs vides, admin reserve, doublons et code maitre', async () => {
+  assert.equal((await validerUtilisateurFormAsync('', 'abc', utilisateursMock)).valide, false);
+  assert.equal((await validerUtilisateurFormAsync('  @Admin ', 'abc', utilisateursMock)).valide, false);
+  assert.equal((await validerUtilisateurFormAsync('IBRAHIM.COMPTA', 'abc', utilisateursMock)).valide, false);
+  assert.equal((await validerUtilisateurFormAsync('fatou', '900703', utilisateursMock)).valide, false);
 });
 
-test('validerUtilisateurForm autorise la modification sans faux doublon et normalise @', () => {
-  const resEdition = validerUtilisateurForm(
+test('validerUtilisateurFormAsync autorise la modification sans faux doublon et normalise @', async () => {
+  const resEdition = await validerUtilisateurFormAsync(
     ' @ibrahim.compta ',
     'nouveau123',
     utilisateursMock,
@@ -49,26 +50,59 @@ test('validerUtilisateurForm autorise la modification sans faux doublon et norma
   assert.equal(resEdition.motDePassePropre, 'nouveau123');
 });
 
-test('authentifierUtilisateur connecte le super admin et les utilisateurs secondaires', () => {
-  const adminSession = authentifierUtilisateur('admin', '00223', utilisateursMock);
+test('authentifierUtilisateurAsync connecte le super admin (hash PBKDF2) et les utilisateurs secondaires', async () => {
+  assert.equal(await authentifierUtilisateurAsync('admin', '00223', utilisateursMock), null);
+  const adminSession = await authentifierUtilisateurAsync('admin', '900703', utilisateursMock);
   assert.equal(adminSession?.role, 'super_admin');
 
-  const comptaSession = authentifierUtilisateur('@ibrahim.compta', 'secret123', utilisateursMock);
+  const comptaSession = await authentifierUtilisateurAsync(
+    '@ibrahim.compta',
+    'secret123',
+    utilisateursMock
+  );
   assert.equal(comptaSession?.role, 'comptable');
   assert.equal(comptaSession?.id, 'usr-1');
+
+  const mdpHache = await hacherMotDePasse('PassSecurise#2026');
+  const usersHaches: Utilisateur[] = [
+    { ...utilisateursMock[0], motDePasse: mdpHache },
+  ];
+  const sessionHachee = await authentifierUtilisateurAsync(
+    'ibrahim.compta',
+    'PassSecurise#2026',
+    usersHaches
+  );
+  assert.equal(sessionHachee?.role, 'comptable');
+  assert.equal(
+    await authentifierUtilisateurAsync('ibrahim.compta', 'mauvais', usersHaches),
+    null
+  );
 });
 
-test('authentifierUtilisateur respecte strictement les majuscules et minuscules', () => {
-  assert.equal(authentifierUtilisateur('Admin', '00223', utilisateursMock), null);
-  assert.equal(authentifierUtilisateur('ADMIN', '00223', utilisateursMock), null);
-  assert.equal(authentifierUtilisateur('Ibrahim.compta', 'secret123', utilisateursMock), null);
-  assert.equal(authentifierUtilisateur('IBRAHIM.COMPTA', 'secret123', utilisateursMock), null);
-  assert.equal(authentifierUtilisateur('ibrahim.compta', 'Secret123', utilisateursMock), null);
+test('authentifierUtilisateurAsync respecte strictement les majuscules et minuscules', async () => {
+  assert.equal(await authentifierUtilisateurAsync('Admin', '900703', utilisateursMock), null);
+  assert.equal(await authentifierUtilisateurAsync('ADMIN', '900703', utilisateursMock), null);
+  assert.equal(await authentifierUtilisateurAsync('Ibrahim.compta', 'secret123', utilisateursMock), null);
+  assert.equal(await authentifierUtilisateurAsync('IBRAHIM.COMPTA', 'secret123', utilisateursMock), null);
+  assert.equal(await authentifierUtilisateurAsync('ibrahim.compta', 'Secret123', utilisateursMock), null);
 });
 
-test('authentifierUtilisateur utilise le mot de passe administrateur personnalisé lorsqu il est défini', () => {
-  assert.equal(authentifierUtilisateur('admin', '00223', utilisateursMock, 'Mali2026!'), null);
-  const custom = authentifierUtilisateur('admin', 'Mali2026!', utilisateursMock, 'Mali2026!');
+test('authentifierUtilisateurAsync utilise le mot de passe administrateur personnalisé lorsqu il est défini', async () => {
+  const hashCustom = await hacherMotDePasse('Mali2026!');
+  assert.equal(
+    await authentifierUtilisateurAsync('admin', '900703', utilisateursMock, hashCustom),
+    null
+  );
+  const custom = await authentifierUtilisateurAsync(
+    'admin',
+    'Mali2026!',
+    utilisateursMock,
+    hashCustom
+  );
   assert.equal(custom?.role, 'super_admin');
-  assert.equal(validerUtilisateurForm('fatou', 'Mali2026!', utilisateursMock, undefined, 'Mali2026!').valide, false);
+  assert.equal(
+    (await validerUtilisateurFormAsync('fatou', 'Mali2026!', utilisateursMock, undefined, hashCustom))
+      .valide,
+    false
+  );
 });

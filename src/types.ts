@@ -9,10 +9,12 @@ export type PageId =
   | 'credits'
   | 'historique'
   | 'stocks'
+  | 'magasin'
   | 'depenses'
   | 'rapports'
   | 'utilisateurs'
-  | 'parametres';
+  | 'parametres'
+  | 'super_admin';
 
 /**
  * Rôles disponibles dans l'application.
@@ -74,6 +76,7 @@ export interface Produit {
   prixAchat: number;
   prixVente: number;
   stock: number;
+  stockMagasin?: number;
   seuil: number;
   dateAjout: string;
   imageDataUrl?: string;
@@ -133,7 +136,8 @@ export interface MouvementStock {
   id: string;
   produitId: string;
   nomProduit: string;
-  type: 'entree' | 'sortie';
+  type: 'entree' | 'sortie' | 'transfert_boutique' | 'transfert_magasin';
+  emplacement?: 'boutique' | 'magasin';
   quantite: number;
   motif: string;
   date: string;
@@ -212,4 +216,56 @@ export interface BaseDonnees {
   apportsCaisse?: ApportCaisse[];
   utilisateurs: Utilisateur[];
   parametres: ParametresBoutique;
+}
+
+/**
+ * Statut commercial d'abonnement d'une boutique gérée par le Super Admin.
+ */
+export type StatutAbonnement = 'actif' | 'essai' | 'en_retard' | 'expire';
+
+/**
+ * Métadonnées d'une boutique affichées dans l'espace Super Admin.
+ */
+export interface InfosBoutique {
+  shopId: string;
+  name: string;
+  ownerId: string;
+  seeded: boolean;
+  actif: boolean;
+  note?: string;
+  forfaitMensuel?: number;
+  dateFinAbonnement?: string;
+  statutAbonnement?: StatutAbonnement;
+  telephoneGerant?: string;
+  sessionVersion?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type ActionAudit =
+  | 'vente_annulee'
+  | 'ca_reinitialise'
+  | 'produit_modifie'
+  | 'produit_supprime'
+  | 'stock_manuel'
+  | 'utilisateur_cree'
+  | 'utilisateur_modifie'
+  | 'utilisateur_supprime'
+  | 'parametres_modifies'
+  | 'boutique_suspendue'
+  | 'boutique_reactivee'
+  | 'mot_de_passe_reinitialise'
+  | 'deconnexion_forcee'
+  | 'abonnement_modifie';
+
+/**
+ * Entrée du journal d'audit (qui a fait quoi et quand).
+ */
+export interface AuditLog {
+  id: string;
+  action: ActionAudit;
+  detail: string;
+  acteur: string;
+  role: string;
+  date: string;
 }

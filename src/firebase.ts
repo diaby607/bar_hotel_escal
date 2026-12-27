@@ -7,9 +7,25 @@ import {
 } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
+import {
+  SHOP_ID_PRINCIPAL,
+  definirShopIdActif,
+  lireShopIdActif,
+} from './services/boutique';
 
 export const ADMIN_EMAIL = 'diaby607622@gmail.com';
-export const SHOP_ID = 'principal';
+export const SHOP_ID = SHOP_ID_PRINCIPAL;
+
+let shopIdCourant = lireShopIdActif();
+
+export function getShopIdActif(): string {
+  return shopIdCourant;
+}
+
+export function setShopIdActif(shopId: string): string {
+  shopIdCourant = definirShopIdActif(shopId);
+  return shopIdCourant;
+}
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);

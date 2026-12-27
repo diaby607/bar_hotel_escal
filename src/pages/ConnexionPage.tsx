@@ -1,11 +1,13 @@
 import { FormEvent, useState } from 'react';
 import { Eye, EyeOff, Lock, LogIn, User } from 'lucide-react';
+import PWAInstallButton from '../components/PWAInstallButton';
 import { ParametresBoutique } from '../types';
 
 interface ConnexionPageProps {
   parametres: ParametresBoutique;
-  onConnexion: (nomUtilisateur: string, motDePasse: string) => boolean;
+  onConnexion: (nomUtilisateur: string, motDePasse: string) => boolean | Promise<boolean>;
   googleErreur?: string;
+  infoPremiereConnexion?: boolean;
 }
 
 /**
@@ -126,23 +128,30 @@ export default function ConnexionPage({
   parametres,
   onConnexion,
   googleErreur = '',
+  infoPremiereConnexion = false,
 }: ConnexionPageProps) {
   const [nomUtilisateur, setNomUtilisateur] = useState('');
   const [motDePasse, setMotDePasse] = useState('');
   const [afficherMotDePasse, setAfficherMotDePasse] = useState(false);
   const [erreur, setErreur] = useState('');
+  const [enCours, setEnCours] = useState(false);
 
-  const soumettre = (e: FormEvent) => {
+  const soumettre = async (e: FormEvent) => {
     e.preventDefault();
-    const ok = onConnexion(nomUtilisateur, motDePasse);
-    if (!ok) {
-      setErreur("Nom d'utilisateur ou mot de passe incorrect.");
-    } else {
-      setErreur('');
+    if (enCours) return;
+    setEnCours(true);
+    setErreur('');
+    try {
+      const ok = await onConnexion(nomUtilisateur, motDePasse);
+      if (!ok) {
+        setErreur("Nom d'utilisateur ou mot de passe incorrect.");
+      }
+    } finally {
+      setEnCours(false);
     }
   };
 
-  const nomBoutique = parametres.nomBoutique || 'BAR ESCAL';
+  const nomBoutique = parametres.nomBoutique?.trim() || 'Ma Boutique';
   const indexTiret = nomBoutique.indexOf('-');
   const indexEspace = nomBoutique.indexOf(' ');
   const indexCoupe = indexTiret > 0 ? indexTiret : indexEspace;
@@ -263,7 +272,7 @@ export default function ConnexionPage({
             <ChariotNeon3D className="h-52 w-52 drop-shadow-[0_10px_25px_rgba(37,99,235,0.45)]" />
           </div>
 
-          <form onSubmit={soumettre} className="space-y-4">
+          <form onSubmit={(e) => void soumettre(e)} className="space-y-4">
             {(erreur || googleErreur) && (
               <div
                 role="alert"
@@ -344,11 +353,22 @@ export default function ConnexionPage({
 
             <button
               type="submit"
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#FF7A00] bg-gradient-to-r from-[#FF930F] to-[#FF6A00] text-sm font-bold text-white shadow-[0_8px_22px_rgba(255,115,0,0.45)] transition-all hover:from-[#FFA229] hover:to-[#FF7A14] active:scale-[0.99]"
+              disabled={enCours}
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#FF7A00] bg-gradient-to-r from-[#FF930F] to-[#FF6A00] text-sm font-bold text-white shadow-[0_8px_22px_rgba(255,115,0,0.45)] transition-all hover:from-[#FFA229] hover:to-[#FF7A14] active:scale-[0.99] disabled:opacity-70"
             >
               <LogIn className="h-4 w-4" />
-              <span>Se connecter</span>
+              <span>{enCours ? 'Vérification...' : 'Se connecter'}</span>
             </button>
+
+            <div className="space-y-2 pt-1">
+              <PWAInstallButton variante="connexion" nomApp={nomBoutique} />
+              {infoPremiereConnexion && (
+                <p className="text-center text-[11px] leading-snug text-blue-100/80">
+                  Première connexion sur ce nouvel appareil : une vérification Google autorisée est
+                  demandée une seule fois.
+                </p>
+              )}
+            </div>
           </form>
         </div>
       </div>

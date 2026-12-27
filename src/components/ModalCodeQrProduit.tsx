@@ -29,7 +29,7 @@ const CHOIX_EXEMPLAIRES = [1, 3, 6, 12, 15];
 export default function ModalCodeQrProduit({
   produit,
   devise,
-  nomBoutique = 'BAR ESCAL',
+  nomBoutique = 'Ma Boutique',
   onFermer,
 }: ModalCodeQrProduitProps) {
   const prefsInit = chargerPreferencesScan();
@@ -75,7 +75,7 @@ export default function ModalCodeQrProduit({
 
   if (!produit) return null;
 
-  const boutiqueAffichee = nomBoutique.trim() || 'BAR ESCAL';
+  const boutiqueAffichee = nomBoutique.trim() || 'Ma Boutique';
   const options = {
     format,
     afficherPrix,

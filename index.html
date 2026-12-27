@@ -27,7 +27,18 @@
     <script>
       (function () {
         try {
-          var raw = localStorage.getItem('flash_shop_db_v1');
+          var shopId = 'principal';
+          var params = new URLSearchParams(window.location.search || '');
+          var fromUrl = params.get('boutique') || params.get('shop');
+          var reId = /^[a-zA-Z0-9_-]{1,64}$/;
+          if (fromUrl && reId.test(fromUrl.trim())) {
+            shopId = fromUrl.trim();
+          } else {
+            var memorise = localStorage.getItem('flash_shop_active_shop_id');
+            if (memorise && reId.test(memorise.trim())) shopId = memorise.trim();
+          }
+          var cleDb = shopId === 'principal' ? 'flash_shop_db_v1' : 'flash_shop_db_v1__' + shopId;
+          var raw = localStorage.getItem(cleDb);
           var theme = 'clair';
           if (raw) {
             var parsed = JSON.parse(raw);

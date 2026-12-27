@@ -184,7 +184,7 @@ export default function ModalCreationRapideProduit({
               required
               value={nom}
               onChange={(e) => setNom(e.target.value)}
-              placeholder="Ex: Jus d'orange 50cl"
+              placeholder="Ex: Nom du produit ou article"
               className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
@@ -222,11 +222,15 @@ export default function ModalCreationRapideProduit({
                 onChange={(e) => setCategorieId(e.target.value)}
                 className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               >
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.nom}
-                  </option>
-                ))}
+                {categories.length === 0 ? (
+                  <option value="">Non classée</option>
+                ) : (
+                  categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nom}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           </div>

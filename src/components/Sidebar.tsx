@@ -12,6 +12,7 @@ import {
   ShoppingCart,
   Sun,
   Wallet,
+  Warehouse,
   X,
 } from 'lucide-react';
 import { peutAccederPage } from '../services/auth';
@@ -37,6 +38,7 @@ const ELEMENTS_MENU: { id: PageId; label: string; icone: typeof Home }[] = [
   { id: 'caisse', label: 'Ventes (Caisse)', icone: ShoppingCart },
   { id: 'credits', label: 'Crédits', icone: CreditCard },
   { id: 'historique', label: 'Historique des ventes', icone: History },
+  { id: 'magasin', label: 'Magasin', icone: Warehouse },
   { id: 'stocks', label: 'Stocks', icone: Boxes },
   { id: 'depenses', label: 'Dépenses', icone: Wallet },
   { id: 'rapports', label: 'Rapports', icone: BarChart3 },

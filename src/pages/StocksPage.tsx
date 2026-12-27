@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownCircle,
+  ArrowRightLeft,
   ArrowUpCircle,
   ClipboardCheck,
   QrCode,
@@ -41,7 +42,7 @@ export default function StocksPage({
   produits,
   mouvements,
   devise = 'FCFA',
-  nomBoutique = 'BAR ESCAL',
+  nomBoutique = 'Ma Boutique',
   onEnregistrerMouvement,
   onEnregistrerMouvementsLot,
 }: StocksPageProps) {
@@ -70,7 +71,9 @@ export default function StocksPage({
 
   // Filtres journal des mouvements
   const [rechercheJournal, setRechercheJournal] = useState('');
-  const [filtreType, setFiltreType] = useState<'tous' | 'entree' | 'sortie'>('tous');
+  const [filtreType, setFiltreType] = useState<
+    'tous' | 'entree' | 'sortie' | 'transfert_boutique' | 'transfert_magasin'
+  >('tous');
   const [dateDebut, setDateDebut] = useState('');
   const [dateFin, setDateFin] = useState('');
 
@@ -195,7 +198,7 @@ export default function StocksPage({
       <section className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900 lg:col-span-1">
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-            Mouvement de stock
+            Stock boutique (vente)
           </h2>
           <button
             type="button"
@@ -269,7 +272,8 @@ export default function StocksPage({
               ) : (
                 produitsSelectFiltres.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.reference} — {p.nom} (Stock: {p.stock})
+                    {p.reference} — {p.nom} (Btq: {p.stock}
+                    {(p.stockMagasin ?? 0) > 0 ? ` | Mag: ${p.stockMagasin}` : ''})
                   </option>
                 ))
               )}
@@ -331,7 +335,7 @@ export default function StocksPage({
               type="text"
               value={motif}
               onChange={(e) => setMotif(e.target.value)}
-              placeholder="Ex: Livraison cartons de jus / boissons"
+              placeholder="Ex: Livraison fournisseur, réapprovisionnement..."
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
             />
           </div>
@@ -380,13 +384,24 @@ export default function StocksPage({
             <div className="sm:col-span-3">
               <select
                 value={filtreType}
-                onChange={(e) => setFiltreType(e.target.value as 'tous' | 'entree' | 'sortie')}
+                onChange={(e) =>
+                  setFiltreType(
+                    e.target.value as
+                      | 'tous'
+                      | 'entree'
+                      | 'sortie'
+                      | 'transfert_boutique'
+                      | 'transfert_magasin'
+                  )
+                }
                 aria-label="Filtrer par type de mouvement"
                 className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
                 <option value="tous">Tous</option>
                 <option value="entree">Entrées (+)</option>
                 <option value="sortie">Sorties (-)</option>
+                <option value="transfert_boutique">Magasin → Boutique</option>
+                <option value="transfert_magasin">Boutique → Magasin</option>
               </select>
             </div>
 
@@ -432,11 +447,24 @@ export default function StocksPage({
                     className={`font-mono text-sm font-bold tabular-nums ${
                       m.type === 'entree'
                         ? 'text-emerald-700 dark:text-emerald-400'
-                        : 'text-red-600 dark:text-red-400'
+                        : m.type === 'sortie'
+                          ? 'text-red-600 dark:text-red-400'
+                          : m.type === 'transfert_boutique'
+                            ? 'text-[#0A3072] dark:text-blue-400'
+                            : 'text-amber-700 dark:text-amber-400'
                     }`}
                   >
-                    {m.type === 'entree' ? `+${m.quantite}` : `-${m.quantite}`}
+                    {m.type === 'entree'
+                      ? `+${m.quantite}`
+                      : m.type === 'sortie'
+                        ? `-${m.quantite}`
+                        : `⇄${m.quantite}`}
                   </span>
+                  {m.emplacement === 'magasin' && (
+                    <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                      Magasin
+                    </div>
+                  )}
                 </div>
               </div>
             ))
@@ -473,16 +501,30 @@ export default function StocksPage({
                     <td className="whitespace-nowrap px-3 py-2">
                       {m.type === 'entree' ? (
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                          <ArrowDownCircle className="h-3.5 w-3.5" /> Entrée
+                          <ArrowDownCircle className="h-3.5 w-3.5" />{' '}
+                          {m.emplacement === 'magasin' ? 'Entrée magasin' : 'Entrée'}
+                        </span>
+                      ) : m.type === 'sortie' ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 dark:text-red-400">
+                          <ArrowUpCircle className="h-3.5 w-3.5" />{' '}
+                          {m.emplacement === 'magasin' ? 'Sortie magasin' : 'Sortie'}
+                        </span>
+                      ) : m.type === 'transfert_boutique' ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0A3072] dark:text-blue-400">
+                          <ArrowRightLeft className="h-3.5 w-3.5" /> Magasin → Boutique
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 dark:text-red-400">
-                          <ArrowUpCircle className="h-3.5 w-3.5" /> Sortie
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                          <ArrowRightLeft className="h-3.5 w-3.5" /> Boutique → Magasin
                         </span>
                       )}
                     </td>
                     <td className="px-3 py-2 text-right font-mono font-bold tabular-nums dark:text-slate-100">
-                      {m.type === 'entree' ? `+${m.quantite}` : `-${m.quantite}`}
+                      {m.type === 'entree'
+                        ? `+${m.quantite}`
+                        : m.type === 'sortie'
+                          ? `-${m.quantite}`
+                          : `${m.quantite}`}
                     </td>
                     <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
                       {m.motif}

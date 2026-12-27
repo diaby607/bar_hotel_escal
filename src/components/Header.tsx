@@ -14,9 +14,11 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  Shield,
   ShoppingCart,
   Users,
   Wallet,
+  Warehouse,
 } from 'lucide-react';
 import { peutAccederPage } from '../services/auth';
 import { PageId, Produit, SessionUtilisateur } from '../types';
@@ -31,6 +33,7 @@ interface HeaderProps {
   onBasculerMenuDesktop?: () => void;
   onAllerPage: (page: PageId) => void;
   onDeconnexion: () => void;
+  nomBoutique?: string;
 }
 
 const TITRES_PAGES: Record<PageId, { titre: string; icone: typeof Home }> = {
@@ -40,11 +43,13 @@ const TITRES_PAGES: Record<PageId, { titre: string; icone: typeof Home }> = {
   caisse: { titre: 'Ventes (Caisse)', icone: ShoppingCart },
   credits: { titre: 'Crédits clients', icone: CreditCard },
   historique: { titre: 'Historique des ventes', icone: History },
-  stocks: { titre: 'Stocks', icone: Boxes },
+  stocks: { titre: 'Stocks (Boutique)', icone: Boxes },
+  magasin: { titre: 'Magasin (Réserve)', icone: Warehouse },
   depenses: { titre: 'Dépenses', icone: Wallet },
   rapports: { titre: 'Rapports', icone: BarChart3 },
   utilisateurs: { titre: 'Utilisateurs & rôles', icone: Users },
   parametres: { titre: 'Paramètres', icone: Settings },
+  super_admin: { titre: 'Super Admin', icone: Shield },
 };
 
 export default function Header({
@@ -56,6 +61,7 @@ export default function Header({
   onBasculerMenuDesktop,
   onAllerPage,
   onDeconnexion,
+  nomBoutique,
 }: HeaderProps) {
   const [alertesOuvertes, setAlertesOuvertes] = useState(false);
   const info = TITRES_PAGES[pageActive];
@@ -100,7 +106,7 @@ export default function Header({
 
       {/* Zone droite : installation + alertes stock + déconnexion */}
       <div className="relative flex shrink-0 items-center gap-1.5 sm:gap-2">
-        <PWAInstallButton />
+        <PWAInstallButton nomApp={nomBoutique} />
 
         <button
           type="button"

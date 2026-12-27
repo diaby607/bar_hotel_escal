@@ -44,6 +44,38 @@
           "type": "boolean",
           "description": "Whether initial shop data has already been seeded."
         },
+        "actif": {
+          "type": "boolean",
+          "description": "Whether the shop is active (false suspends non-super-admin access)."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Internal Super Admin note about this shop."
+        },
+        "forfaitMensuel": {
+          "type": "number",
+          "description": "Expected monthly subscription fee for this shop."
+        },
+        "dateFinAbonnement": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Subscription expiration date in YYYY-MM-DD format."
+        },
+        "statutAbonnement": {
+          "type": "string",
+          "enum": ["actif", "essai", "en_retard", "expire"],
+          "description": "Commercial subscription status of this shop."
+        },
+        "telephoneGerant": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Manager phone number for WhatsApp renewal reminders."
+        },
+        "sessionVersion": {
+          "type": "number",
+          "description": "Monotonic counter incremented to force remote sign-out on all devices for this shop."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -130,7 +162,7 @@
       "type": "object",
       "properties": {
         "shopId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "codeMaitreAdmin": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "codeMaitreAdmin": { "type": "string", "minLength": 1, "maxLength": 160 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["shopId", "codeMaitreAdmin", "updatedAt"]
@@ -164,6 +196,7 @@
         "prixAchat": { "type": "number" },
         "prixVente": { "type": "number" },
         "stock": { "type": "number" },
+        "stockMagasin": { "type": "number" },
         "seuil": { "type": "number" },
         "dateAjout": { "type": "string", "maxLength": 40 },
         "imageDataUrl": { "type": "string", "maxLength": 400000 },
@@ -205,7 +238,8 @@
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "produitId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "nomProduit": { "type": "string", "minLength": 1, "maxLength": 160 },
-        "type": { "type": "string", "enum": ["entree", "sortie"] },
+        "type": { "type": "string", "enum": ["entree", "sortie", "transfert_boutique", "transfert_magasin"] },
+        "emplacement": { "type": "string", "enum": ["boutique", "magasin"] },
         "quantite": { "type": "number" },
         "motif": { "type": "string", "maxLength": 240 },
         "date": { "type": "string", "minLength": 1, "maxLength": 40 },
@@ -253,12 +287,46 @@
         "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "nom": { "type": "string", "minLength": 1, "maxLength": 100 },
         "nomUtilisateur": { "type": "string", "maxLength": 100 },
-        "motDePasse": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "motDePasse": { "type": "string", "minLength": 1, "maxLength": 160 },
         "role": { "type": "string", "enum": ["admin", "comptable", "caissier"] },
         "dateCreation": { "type": "string", "minLength": 1, "maxLength": 40 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["shopId", "id", "nom", "motDePasse", "role", "dateCreation", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only audit trail entry recording critical shop and Super Admin actions.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": {
+          "type": "string",
+          "enum": [
+            "vente_annulee",
+            "ca_reinitialise",
+            "produit_modifie",
+            "produit_supprime",
+            "stock_manuel",
+            "utilisateur_cree",
+            "utilisateur_modifie",
+            "utilisateur_supprime",
+            "parametres_modifies",
+            "boutique_suspendue",
+            "boutique_reactivee",
+            "mot_de_passe_reinitialise",
+            "deconnexion_forcee",
+            "abonnement_modifie"
+          ]
+        },
+        "detail": { "type": "string", "maxLength": 400 },
+        "acteur": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "date": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "id", "action", "detail", "acteur", "role", "date", "createdAt"]
     }
   },
   "firestore": {
@@ -309,6 +377,10 @@
     "/shops/{shopId}/utilisateurs/{utilisateurId}": {
       "schema": { "$ref": "#/entities/Utilisateur" },
       "description": "Admin-only secondary local POS accounts."
+    },
+    "/shops/{shopId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only audit trail for critical shop and Super Admin actions."
     }
   }
 }

@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { Eye, EyeOff, Lock, Trash2, X } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
-import { verifierMotDePasseSuperAdmin } from '../services/auth';
+import { verifierMotDePasseSuperAdminAsync } from '../services/auth';
 import { RoleUtilisateur } from '../types';
 
 interface ModalSuppressionCAProps {
@@ -27,18 +27,25 @@ export default function ModalSuppressionCA({
   const [motDePasse, setMotDePasse] = useState('');
   const [afficherMotDePasse, setAfficherMotDePasse] = useState(false);
   const [erreur, setErreur] = useState('');
+  const [verification, setVerification] = useState(false);
 
   if (!ouvert) return null;
 
   const estSuperAdmin = role === 'super_admin';
 
-  const soumettre = (e: FormEvent) => {
+  const soumettre = async (e: FormEvent) => {
     e.preventDefault();
-    if (!estSuperAdmin && !verifierMotDePasseSuperAdmin(motDePasse, codeMaitreAdmin)) {
-      const msg = 'Mot de passe Super Admin incorrect.';
-      setErreur(msg);
-      toast.erreur('Autorisation refusée', msg);
-      return;
+    if (verification) return;
+    if (!estSuperAdmin) {
+      setVerification(true);
+      const valide = await verifierMotDePasseSuperAdminAsync(motDePasse, codeMaitreAdmin);
+      setVerification(false);
+      if (!valide) {
+        const msg = 'Mot de passe Super Admin incorrect.';
+        setErreur(msg);
+        toast.erreur('Autorisation refusée', msg);
+        return;
+      }
     }
     setMotDePasse('');
     setErreur('');
@@ -66,7 +73,7 @@ export default function ModalSuppressionCA({
 
         <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">{description}</p>
 
-        <form onSubmit={soumettre} className="mt-4 space-y-3">
+        <form onSubmit={(e) => void soumettre(e)} className="mt-4 space-y-3">
           {erreur && (
             <div className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:border dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-400">
               {erreur}
@@ -116,10 +123,11 @@ export default function ModalSuppressionCA({
             </button>
             <button
               type="submit"
-              className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-red-600 px-3.5 text-xs font-semibold text-white hover:bg-red-700 sm:text-sm"
+              disabled={verification}
+              className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-red-600 px-3.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60 sm:text-sm"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Supprimer
+              {verification ? 'Vérification...' : 'Supprimer'}
             </button>
           </div>
         </form>

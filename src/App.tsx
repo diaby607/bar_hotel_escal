@@ -1,6 +1,6 @@
 import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { auth, googleProvider } from './firebase';
+import { auth, getShopIdActif, googleProvider, setShopIdActif } from './firebase';
 import Header from './components/Header';
 import MobileBottomNav from './components/MobileBottomNav';
 import Sidebar from './components/Sidebar';
@@ -11,18 +11,27 @@ import CreditsPage from './pages/CreditsPage';
 import DashboardPage from './pages/DashboardPage';
 import DepensesPage from './pages/DepensesPage';
 import HistoriqueVentesPage from './pages/HistoriqueVentesPage';
+import MagasinPage from './pages/MagasinPage';
 import ParametresPage from './pages/ParametresPage';
 import ProduitsPage from './pages/ProduitsPage';
 import RapportsPage from './pages/RapportsPage';
 import StocksPage from './pages/StocksPage';
+import SuperAdminPage from './pages/SuperAdminPage';
 import UtilisateursPage from './pages/UtilisateursPage';
 import VentesCaissePage from './pages/VentesCaissePage';
 import {
-  authentifierUtilisateur,
+  SHOP_ID_PRINCIPAL,
+  cleStockagePourBoutique,
+  construireLienBoutique,
+} from './services/boutique';
+import {
+  authentifierUtilisateurAsync,
   chargerSession,
   getPageDefautRole,
+  lireSessionVersionLocale,
   peutAccederPage,
   sauvegarderSession,
+  sauvegarderSessionVersionLocale,
 } from './services/auth';
 import {
   aSauvegardeLocalStorage,
@@ -44,8 +53,12 @@ import {
 import {
   EmailAutorise,
   abonnerBoutiqueTempsReel,
+  abonnerStatutBoutique,
   etatBoutiqueCloud,
+  fsAjouterAuditLog,
   fsAjouterEmailAutorise,
+  fsLireCodeMaitreBoutique,
+  fsListerAuditLogs,
   fsSupprimerEmailAutorise,
   initialiserBoutiqueCloud,
   pousserBaseVersCloud,
@@ -53,7 +66,9 @@ import {
 } from './services/firestoreSync';
 import { prechargerLogoPdf } from './services/logoPdf';
 import { genererCodeQr, obtenirCodeQrProduit } from './services/qrCode';
+import { appliquerMouvementSurProduit } from './services/stockMagasin';
 import {
+  ActionAudit,
   ApportCaisse,
   BaseDonnees,
   Categorie,
@@ -73,20 +88,23 @@ import { genererId, getStatutStock } from './utils/format';
 
 const CLE_VERROU_CONNEXION = 'flash_shop_verrou_connexion';
 
-const estVerrouille = (): boolean => {
+const cleVerrou = (shopId: string): string =>
+  cleStockagePourBoutique(CLE_VERROU_CONNEXION, shopId);
+
+const estVerrouille = (shopId = getShopIdActif()): boolean => {
   try {
-    return localStorage.getItem(CLE_VERROU_CONNEXION) === '1';
+    return localStorage.getItem(cleVerrou(shopId)) === '1';
   } catch {
     return false;
   }
 };
 
-const definirVerrou = (verrouille: boolean): void => {
+const definirVerrou = (verrouille: boolean, shopId = getShopIdActif()): void => {
   try {
     if (verrouille) {
-      localStorage.setItem(CLE_VERROU_CONNEXION, '1');
+      localStorage.setItem(cleVerrou(shopId), '1');
     } else {
-      localStorage.removeItem(CLE_VERROU_CONNEXION);
+      localStorage.removeItem(cleVerrou(shopId));
     }
   } catch {
     // Ignoré si le stockage local est bloqué
@@ -106,11 +124,14 @@ type CacheSnapshotsCloud = {
 
 export default function App() {
   const toast = useToast();
-  // Chargement initial de la base locale et de la session
-  const [donnees, setDonnees] = useState<BaseDonnees>(() => chargerBase());
-  const [session, setSession] = useState<SessionUtilisateur | null>(() => chargerSession());
+  const [shopIdActif, setShopIdActifState] = useState<string>(() => getShopIdActif());
+  // Chargement initial de la base locale et de la session isolées par boutique
+  const [donnees, setDonnees] = useState<BaseDonnees>(() => chargerBase(getShopIdActif()));
+  const [session, setSession] = useState<SessionUtilisateur | null>(() =>
+    chargerSession(getShopIdActif())
+  );
   const [pageActive, setPageActive] = useState<PageId>(() => {
-    const s = chargerSession();
+    const s = chargerSession(getShopIdActif());
     return s ? getPageDefautRole(s.role) : 'produits';
   });
   const [menuMobileOuvert, setMenuMobileOuvert] = useState(false);
@@ -119,6 +140,7 @@ export default function App() {
   const [cloudActif, setCloudActif] = useState(false);
   const [cloudConnexionEnCours, setCloudConnexionEnCours] = useState(false);
   const [cloudEstAdmin, setCloudEstAdmin] = useState(false);
+  const [estSuperAdminGlobal, setEstSuperAdminGlobal] = useState(false);
   const [googleEnCours, setGoogleEnCours] = useState(false);
   const [googleErreur, setGoogleErreur] = useState('');
   const [emailsAutorises, setEmailsAutorises] = useState<EmailAutorise[]>([]);
@@ -126,7 +148,7 @@ export default function App() {
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [actionsEnAttente, setActionsEnAttente] = useState<number>(
-    () => chargerFileAttenteCloud().length
+    () => chargerFileAttenteCloud(getShopIdActif()).length
   );
   const [syncFileEnCours, setSyncFileEnCours] = useState(false);
   const [menuDesktopMasque, setMenuDesktopMasque] = useState<boolean>(() => {
@@ -149,11 +171,13 @@ export default function App() {
     });
   };
 
-  const pretPourSauvegardeRef = useRef<boolean>(aSauvegardeLocalStorage());
+  const pretPourSauvegardeRef = useRef<boolean>(aSauvegardeLocalStorage(shopIdActif));
   const donneesRef = useRef<BaseDonnees>(donnees);
   donneesRef.current = donnees;
   const sessionRef = useRef<SessionUtilisateur | null>(session);
   sessionRef.current = session;
+  const shopIdRef = useRef<string>(shopIdActif);
+  shopIdRef.current = shopIdActif;
 
   // Demande de stockage persistant + restauration depuis IndexedDB si nécessaire
   useEffect(() => {
@@ -162,14 +186,14 @@ export default function App() {
       return;
     }
     let annule = false;
-    void verifierRestaurationLocale()
+    void verifierRestaurationLocale(shopIdActif)
       .then((restauree) => {
         if (annule) return;
         pretPourSauvegardeRef.current = true;
         if (restauree) {
           setDonnees(restauree);
         } else {
-          sauvegarderBase(donneesRef.current);
+          sauvegarderBase(donneesRef.current, shopIdActif);
         }
       })
       .catch(() => {
@@ -180,33 +204,49 @@ export default function App() {
     return () => {
       annule = true;
     };
-  }, []);
+  }, [shopIdActif]);
 
   // Sauvegarde automatique dans localStorage et IndexedDB à chaque modification
   useEffect(() => {
     if (!pretPourSauvegardeRef.current) return;
-    sauvegarderBase(donnees);
-  }, [donnees]);
+    sauvegarderBase(donnees, shopIdActif);
+  }, [donnees, shopIdActif]);
 
-  // Sauvegarde de la session active
+  // Sauvegarde de la session active isolée par boutique
   useEffect(() => {
-    sauvegarderSession(session);
-  }, [session]);
+    sauvegarderSession(session, shopIdActif);
+  }, [session, shopIdActif]);
 
   const cloudActifRef = useRef(cloudActif);
   cloudActifRef.current = cloudActif;
   const cloudEstAdminRef = useRef(cloudEstAdmin);
   cloudEstAdminRef.current = cloudEstAdmin;
   const codeMaitreCloudRef = useRef<string | undefined>(undefined);
+  const codeMaitreChargeRef = useRef<boolean>(false);
   const dernierSnapshotCloudRef = useRef<CacheSnapshotsCloud>({});
   const activerSyncRef = useRef<((user: User) => Promise<void>) | null>(null);
   const arreterEcouteRef = useRef<(() => void) | null>(null);
   const fileTimerRef = useRef<number | null>(null);
   const tentativeBackoffRef = useRef<number>(0);
+  const reinitSessionVersionRef = useRef<boolean>(false);
+
+  const journaliserAction = (action: ActionAudit, detail: string) => {
+    if (!cloudActifRef.current) return;
+    const s = sessionRef.current;
+    void fsAjouterAuditLog(
+      {
+        action,
+        detail,
+        acteur: s?.nomUtilisateur || s?.nom || firebaseUser?.email?.split('@')[0] || 'Système',
+        role: s?.role || 'admin',
+      },
+      shopIdRef.current
+    );
+  };
 
   const appliquerSnapshotsDiffere = () => {
     const cache = dernierSnapshotCloudRef.current;
-    const bloquees = collectionsAvecActionsEnAttente();
+    const bloquees = collectionsAvecActionsEnAttente(chargerFileAttenteCloud(shopIdRef.current));
     const aAppliquer: Partial<BaseDonnees> = {};
     let modifie = false;
 
@@ -245,7 +285,9 @@ export default function App() {
             parametres: {
               ...prev.parametres,
               ...paramsCache,
-              codeMaitreAdmin: codeMaitreCloudRef.current ?? prev.parametres.codeMaitreAdmin,
+              codeMaitreAdmin: codeMaitreChargeRef.current
+                ? codeMaitreCloudRef.current
+                : prev.parametres.codeMaitreAdmin,
             },
           }
         : {}),
@@ -271,11 +313,12 @@ export default function App() {
   };
 
   const lancerVidageFile = async (afficherNotification = false) => {
+    const shopCible = shopIdRef.current;
     if (!cloudActifRef.current || (typeof navigator !== 'undefined' && !navigator.onLine)) {
-      setActionsEnAttente(chargerFileAttenteCloud().length);
+      setActionsEnAttente(chargerFileAttenteCloud(shopCible).length);
       return;
     }
-    const nbAvant = chargerFileAttenteCloud().length;
+    const nbAvant = chargerFileAttenteCloud(shopCible).length;
     if (nbAvant === 0) {
       tentativeBackoffRef.current = 0;
       setActionsEnAttente(0);
@@ -285,9 +328,16 @@ export default function App() {
     annulerTimerFile();
     setSyncFileEnCours(true);
     try {
-      const resultat = await viderFileAttenteCloud(cloudEstAdminRef.current, (restantes) => {
-        setActionsEnAttente(restantes);
-      });
+      const resultat = await viderFileAttenteCloud(
+        cloudEstAdminRef.current,
+        (restantes) => {
+          if (shopIdRef.current === shopCible) {
+            setActionsEnAttente(restantes);
+          }
+        },
+        shopCible
+      );
+      if (shopIdRef.current !== shopCible) return;
       setActionsEnAttente(resultat.restantes);
       if (resultat.erreursPermanentes.length > 0) {
         toast.erreur('Erreur cloud', resultat.erreursPermanentes[0]);
@@ -321,7 +371,7 @@ export default function App() {
       setEnLigne(true);
       tentativeBackoffRef.current = 0;
       annulerTimerFile();
-      if (cloudActifRef.current && chargerFileAttenteCloud().length > 0) {
+      if (cloudActifRef.current && chargerFileAttenteCloud(shopIdRef.current).length > 0) {
         void lancerVidageFileRef.current(true);
       }
     };
@@ -334,7 +384,7 @@ export default function App() {
         document.visibilityState === 'visible' &&
         navigator.onLine &&
         cloudActifRef.current &&
-        chargerFileAttenteCloud().length > 0
+        chargerFileAttenteCloud(shopIdRef.current).length > 0
       ) {
         tentativeBackoffRef.current = 0;
         void lancerVidageFileRef.current(true);
@@ -353,18 +403,19 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (cloudActif && enLigne && chargerFileAttenteCloud().length > 0) {
+    if (cloudActif && enLigne && chargerFileAttenteCloud(shopIdActif).length > 0) {
       tentativeBackoffRef.current = 0;
       void lancerVidageFileRef.current(true);
     }
-  }, [cloudActif, enLigne]);
+  }, [cloudActif, enLigne, shopIdActif]);
 
   const envoyerOuEnfiler = (payload: PayloadActionCloud, messageEchec: string) => {
+    const shopCible = shopIdRef.current;
     const horsLigne = typeof navigator !== 'undefined' && !navigator.onLine;
-    const fileNonVide = chargerFileAttenteCloud().length > 0;
+    const fileNonVide = chargerFileAttenteCloud(shopCible).length > 0;
 
     if (!cloudActifRef.current || horsLigne || fileNonVide) {
-      const nouvelleFile = enfilerActionCloud(payload);
+      const nouvelleFile = enfilerActionCloud(payload, shopCible);
       setActionsEnAttente(nouvelleFile.length);
       if (cloudActifRef.current && !horsLigne) {
         void lancerVidageFileRef.current(false);
@@ -374,13 +425,17 @@ export default function App() {
 
     void executerPayloadCloud(payload, cloudEstAdminRef.current).catch((err) => {
       if (estErreurReseauTransitoire(err)) {
-        const nouvelleFile = enfilerActionCloud(payload);
-        setActionsEnAttente(nouvelleFile.length);
-        planifierVidageFile();
+        const nouvelleFile = enfilerActionCloud(payload, shopCible);
+        if (shopIdRef.current === shopCible) {
+          setActionsEnAttente(nouvelleFile.length);
+          planifierVidageFile();
+        }
         return;
       }
       console.error(messageEchec, err);
-      toast.erreur('Erreur cloud', messageEchec);
+      if (shopIdRef.current === shopCible) {
+        toast.erreur('Erreur cloud', messageEchec);
+      }
     });
   };
 
@@ -395,6 +450,7 @@ export default function App() {
   useEffect(() => {
     let annule = false;
     let desabonnerTempsReel: (() => void) | null = null;
+    let desabonnerStatut: (() => void) | null = null;
     let retryTimer: number | null = null;
     let tentativeEnCours = false;
     let utilisateurCourant: User | null = null;
@@ -412,28 +468,32 @@ export default function App() {
         desabonnerTempsReel();
         desabonnerTempsReel = null;
       }
+      if (desabonnerStatut) {
+        desabonnerStatut();
+        desabonnerStatut = null;
+      }
     };
 
     const planifierReconnexion = () => {
-      if (annule || !utilisateurCourant || estVerrouille() || retryTimer !== null) return;
+      if (annule || !utilisateurCourant || estVerrouille(shopIdActif) || retryTimer !== null) return;
       retryTimer = window.setTimeout(() => {
         retryTimer = null;
-        if (!annule && utilisateurCourant && !estVerrouille()) {
+        if (!annule && utilisateurCourant && !estVerrouille(shopIdActif)) {
           void activerSynchronisation(utilisateurCourant);
         }
       }, 5000);
     };
 
     const activerSynchronisation = async (user: User) => {
-      if (annule || tentativeEnCours || estVerrouille()) return;
+      if (annule || tentativeEnCours || estVerrouille(shopIdActif)) return;
       utilisateurCourant = user;
       tentativeEnCours = true;
       setCloudConnexionEnCours(true);
       arreterEcoute();
 
       try {
-        const acces = await verifierAccesBoutique(user);
-        if (annule || estVerrouille() || utilisateurCourant?.uid !== user.uid) return;
+        const acces = await verifierAccesBoutique(user, shopIdActif);
+        if (annule || estVerrouille(shopIdActif) || utilisateurCourant?.uid !== user.uid) return;
 
         if (acces.statut === 'erreur_reseau') {
           setCloudActif(false);
@@ -443,13 +503,27 @@ export default function App() {
           return;
         }
 
+        if (acces.statut === 'suspendue') {
+          const msg =
+            "Cette boutique est actuellement suspendue. Contactez l'administrateur principal.";
+          setCloudActif(false);
+          setCloudEstAdmin(false);
+          setEstSuperAdminGlobal(false);
+          setEmailsAutorises([]);
+          setGoogleErreur(msg);
+          toast.erreur('Boutique suspendue', msg);
+          setAuthInitialise(true);
+          return;
+        }
+
         if (acces.statut === 'refuse' || !acces.autorise) {
           const emailRefuse = user.email?.trim().toLowerCase();
           const msg = emailRefuse
-            ? `Le compte « ${emailRefuse} » n'est pas encore autorisé. Ajoutez-le dans Utilisateurs & rôles → Comptes Google autorisés (ou connectez-vous avec le compte administrateur).`
-            : "Ce compte Google n'est pas encore autorisé. Demandez à l'administrateur de l'ajouter dans Utilisateurs & rôles.";
+            ? `Le compte « ${emailRefuse} » n'est pas autorisé pour cette boutique (« ${shopIdActif} »).`
+            : "Ce compte Google n'est pas autorisé pour cette boutique.";
           setCloudActif(false);
           setCloudEstAdmin(false);
+          setEstSuperAdminGlobal(false);
           setEmailsAutorises([]);
           setGoogleErreur(msg);
           toast.erreur('Accès refusé', msg);
@@ -459,11 +533,12 @@ export default function App() {
 
         setGoogleErreur('');
         setCloudEstAdmin(acces.isShopAdmin);
+        setEstSuperAdminGlobal(acces.estSuperAdminGlobal);
 
-        // Initialise ou termine le seeding de la boutique cloud une seule fois (admin uniquement)
-        if (acces.isShopAdmin) {
-          const etat = await etatBoutiqueCloud();
-          if (annule || estVerrouille() || utilisateurCourant?.uid !== user.uid) return;
+        // Initialise la boutique principale une seule fois (ne jamais copier BAR ESCAL dans une autre boutique)
+        if (acces.isShopAdmin && shopIdActif === SHOP_ID_PRINCIPAL) {
+          const etat = await etatBoutiqueCloud(shopIdActif);
+          if (annule || estVerrouille(shopIdActif) || utilisateurCourant?.uid !== user.uid) return;
           if (etat === 'erreur') {
             setCloudActif(false);
             setGoogleErreur('Cloud momentanément inaccessible — reconnexion automatique...');
@@ -472,11 +547,11 @@ export default function App() {
             return;
           }
           if (etat === 'absente' || etat === 'incomplete') {
-            await initialiserBoutiqueCloud(user, donneesRef.current);
+            await initialiserBoutiqueCloud(user, donneesRef.current, shopIdActif);
           }
         }
 
-        if (annule || estVerrouille() || utilisateurCourant?.uid !== user.uid) return;
+        if (annule || estVerrouille(shopIdActif) || utilisateurCourant?.uid !== user.uid) return;
 
         // Crée la session applicative depuis le compte Google uniquement si aucune session locale n'est déjà ouverte
         // (préserve le rôle caissier/comptable/admin choisi lors de la connexion par identifiant)
@@ -504,9 +579,63 @@ export default function App() {
 
         setCloudActif(true);
 
-        // Abonnement temps réel à toutes les collections partagées
-        // Met en cache les snapshots reçus pendant le vidage de la file hors-ligne pour ne perdre aucune mise à jour distante
-        desabonnerTempsReel = abonnerBoutiqueTempsReel(acces.isShopAdmin, {
+        // Surveille en direct la suspension et la déconnexion forcée à distance (1 seul document)
+        let premiereLectureStatut = true;
+        desabonnerStatut = abonnerStatutBoutique(shopIdActif, {
+          onStatut: (etat) => {
+            if (annule) return;
+            const locale = lireSessionVersionLocale(shopIdActif);
+            if (premiereLectureStatut) {
+              premiereLectureStatut = false;
+              if (reinitSessionVersionRef.current) {
+                reinitSessionVersionRef.current = false;
+                sauvegarderSessionVersionLocale(etat.sessionVersion, shopIdActif);
+                return;
+              }
+              if (etat.sessionVersion > locale) {
+                // Si aucune session n'est active, on adopte la nouvelle version
+                if (!sessionRef.current) {
+                  sauvegarderSessionVersionLocale(etat.sessionVersion, shopIdActif);
+                  return;
+                }
+              }
+            }
+
+            if (!acces.estSuperAdminGlobal && !etat.actif) {
+              const msg =
+                "Cette boutique vient d'être suspendue par l'administrateur principal.";
+              definirVerrou(true, shopIdActif);
+              arreterEcoute();
+              setCloudActif(false);
+              setCloudEstAdmin(false);
+              setEstSuperAdminGlobal(false);
+              setEmailsAutorises([]);
+              sessionRef.current = null;
+              setSession(null);
+              setGoogleErreur(msg);
+              toast.erreur('Boutique suspendue', msg);
+              return;
+            }
+
+            if (!acces.estSuperAdminGlobal && etat.sessionVersion > lireSessionVersionLocale(shopIdActif)) {
+              const msg =
+                "Votre session a été déconnectée à distance par l'administrateur. Veuillez vous reconnecter.";
+              sauvegarderSessionVersionLocale(etat.sessionVersion, shopIdActif);
+              definirVerrou(true, shopIdActif);
+              arreterEcoute();
+              setCloudActif(false);
+              sessionRef.current = null;
+              setSession(null);
+              setGoogleErreur(msg);
+              toast.attention('Session terminée', msg);
+            }
+          },
+        });
+
+        // Abonnement temps réel à toutes les collections de la boutique active uniquement
+        desabonnerTempsReel = abonnerBoutiqueTempsReel(
+          acces.isShopAdmin,
+          {
           onCategories: (categories) => {
             if (collectionsAvecActionsEnAttente().has('categories')) {
               dernierSnapshotCloudRef.current.categories = categories;
@@ -556,7 +685,7 @@ export default function App() {
             setDonnees((prev) => ({ ...prev, apportsCaisse }));
           },
           onParametres: (parametres) => {
-            if (collectionsAvecActionsEnAttente().has('parametres')) {
+            if (collectionsAvecActionsEnAttente(chargerFileAttenteCloud(shopIdRef.current)).has('parametres')) {
               dernierSnapshotCloudRef.current.parametres = parametres;
               return;
             }
@@ -566,21 +695,25 @@ export default function App() {
               parametres: {
                 ...prev.parametres,
                 ...parametres,
-                codeMaitreAdmin: codeMaitreCloudRef.current ?? prev.parametres.codeMaitreAdmin,
+                codeMaitreAdmin: codeMaitreChargeRef.current
+                  ? codeMaitreCloudRef.current
+                  : prev.parametres.codeMaitreAdmin,
               },
             }));
           },
           onCodeMaitre: (code) => {
             codeMaitreCloudRef.current = code;
-            if (code !== undefined) {
-              setDonnees((prev) => ({
-                ...prev,
-                parametres: {
-                  ...prev.parametres,
-                  codeMaitreAdmin: code,
-                },
-              }));
-            }
+            codeMaitreChargeRef.current = true;
+            setDonnees((prev) => {
+              if (prev.parametres.codeMaitreAdmin === code) return prev;
+              const suivants = { ...prev.parametres };
+              if (code !== undefined) {
+                suivants.codeMaitreAdmin = code;
+              } else {
+                delete suivants.codeMaitreAdmin;
+              }
+              return { ...prev, parametres: suivants };
+            });
           },
           onUtilisateurs: (utilisateurs) => {
             if (collectionsAvecActionsEnAttente().has('utilisateurs')) {
@@ -597,7 +730,9 @@ export default function App() {
             setGoogleErreur(message);
             toast.erreur('Synchronisation cloud', message);
           },
-        });
+          },
+          shopIdActif
+        );
         setAuthInitialise(true);
       } catch (err) {
         console.error('Erreur initialisation sync temps réel:', err);
@@ -628,15 +763,18 @@ export default function App() {
 
       if (!user) {
         dernierSnapshotCloudRef.current = {};
+        codeMaitreCloudRef.current = undefined;
+        codeMaitreChargeRef.current = false;
         setCloudActif(false);
         setCloudConnexionEnCours(false);
         setCloudEstAdmin(false);
+        setEstSuperAdminGlobal(false);
         setEmailsAutorises([]);
         setAuthInitialise(true);
         return;
       }
 
-      if (estVerrouille()) {
+      if (estVerrouille(shopIdActif)) {
         setCloudActif(false);
         setCloudConnexionEnCours(false);
         setAuthInitialise(true);
@@ -647,7 +785,7 @@ export default function App() {
     });
 
     const surRetourReseau = () => {
-      if (utilisateurCourant && !cloudActifRef.current && !estVerrouille()) {
+      if (utilisateurCourant && !cloudActifRef.current && !estVerrouille(shopIdActif)) {
         annulerRetry();
         void activerSynchronisation(utilisateurCourant);
       }
@@ -663,7 +801,7 @@ export default function App() {
       arreterEcoute();
       unsubAuth();
     };
-  }, []);
+  }, [shopIdActif]);
 
   // Précharge le logo (par défaut ou personnalisé) pour l'impression et les PDF
   useEffect(() => {
@@ -695,6 +833,52 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('mode-pdv', Boolean(donnees.parametres.modePdv));
   }, [donnees.parametres.modePdv]);
+
+  // Adapte le titre du navigateur, le nom iOS, l'icône et le manifeste PWA par boutique
+  useEffect(() => {
+    const nom =
+      donnees.parametres.nomBoutique?.trim() ||
+      (shopIdActif === SHOP_ID_PRINCIPAL ? 'BAR ESCAL' : 'Ma Boutique');
+    const titre =
+      shopIdActif === SHOP_ID_PRINCIPAL
+        ? `${nom} — Gestion Boissons & Jus`
+        : `${nom} — Point de vente`;
+    document.title = titre;
+    const metaAppleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (metaAppleTitle) {
+      metaAppleTitle.setAttribute('content', nom);
+    }
+
+    // Met à jour l'icône d'écran d'accueil iOS si un logo personnalisé existe
+    const iconLink = document.querySelector('link[rel="apple-touch-icon"]') as HTMLLinkElement | null;
+    if (iconLink) {
+      iconLink.href = donnees.parametres.logoDataUrl || '/pwa-192x192.png';
+    }
+
+    // Manifeste dynamique Android/Chrome par boutique (uniquement si /api/manifest renvoie du JSON)
+    let annule = false;
+    const manifestLink = document.querySelector('link[rel="manifest"]') as HTMLLinkElement | null;
+    if (manifestLink) {
+      if (shopIdActif === SHOP_ID_PRINCIPAL) {
+        manifestLink.href = '/manifest.webmanifest';
+      } else {
+        const urlManifest = `/api/manifest?boutique=${encodeURIComponent(shopIdActif)}&nom=${encodeURIComponent(nom)}`;
+        void fetch(urlManifest, { method: 'GET' })
+          .then((res) => {
+            const ct = res.headers.get('content-type') ?? '';
+            if (!annule && res.ok && ct.toLowerCase().includes('json')) {
+              manifestLink.href = urlManifest;
+            }
+          })
+          .catch(() => {
+            // Conserve le manifeste statique par défaut en dev local
+          });
+      }
+    }
+    return () => {
+      annule = true;
+    };
+  }, [donnees.parametres.nomBoutique, donnees.parametres.logoDataUrl, shopIdActif]);
 
   // Liste des produits ayant atteint ou dépassé leur seuil minimal
   const produitsEnAlerte = useMemo(
@@ -735,36 +919,131 @@ export default function App() {
     }
   };
 
-  const gererConnexion = (nomUtilisateur: string, motDePasse: string): boolean => {
-    const nouvelleSession = authentifierUtilisateur(
-      nomUtilisateur,
-      motDePasse,
-      donnees.utilisateurs,
-      donnees.parametres.codeMaitreAdmin
-    );
-    if (!nouvelleSession) {
+  const gererConnexion = async (nomUtilisateur: string, motDePasse: string): Promise<boolean> => {
+    const cible = shopIdRef.current;
+    const pseudoPropre = nomUtilisateur.trim().replace(/^@/, '');
+    const mdpPropre = motDePasse.trim();
+    if (!pseudoPropre || !mdpPropre) {
       return false;
     }
-    definirVerrou(false);
-    sessionRef.current = nouvelleSession;
-    setSession(nouvelleSession);
-    setPageActive(getPageDefautRole(nouvelleSession.role));
 
-    // Active immédiatement la synchronisation cloud dès la connexion
-    if (auth.currentUser) {
-      if (!cloudActifRef.current) {
-        void activerSyncRef.current?.(auth.currentUser);
+    const locale = await authentifierUtilisateurAsync(
+      nomUtilisateur,
+      motDePasse,
+      donneesRef.current.utilisateurs,
+      donneesRef.current.parametres.codeMaitreAdmin
+    );
+    if (locale) {
+      reinitSessionVersionRef.current = true;
+      definirVerrou(false, cible);
+      sessionRef.current = locale;
+      setSession(locale);
+      setPageActive(getPageDefautRole(locale.role));
+
+      if (auth.currentUser) {
+        if (!cloudActifRef.current) {
+          void activerSyncRef.current?.(auth.currentUser);
+        }
+      } else if (typeof navigator !== 'undefined' && navigator.onLine) {
+        void gererConnexionGoogle({ silencieuxSiBloque: true });
       }
-    } else if (typeof navigator !== 'undefined' && navigator.onLine) {
-      void gererConnexionGoogle({ silencieuxSiBloque: true });
+      return true;
     }
-    return true;
+
+    // Sur un nouvel appareil ou après une réinitialisation du mot de passe admin côté cloud,
+    // on vérifie via le compte Google autorisé tout en gardant le verrou actif tant que le mdp n'est pas validé.
+    const peutVerifierCloud =
+      pseudoPropre === 'admin' &&
+      typeof navigator !== 'undefined' &&
+      navigator.onLine &&
+      (Boolean(auth.currentUser) ||
+        cible !== SHOP_ID_PRINCIPAL ||
+        !donneesRef.current.parametres.codeMaitreAdmin);
+
+    if (!peutVerifierCloud) {
+      return false;
+    }
+
+    definirVerrou(true, cible);
+    setGoogleErreur('');
+    try {
+      let user = auth.currentUser;
+      if (!user) {
+        setGoogleErreur(
+          'Première connexion sur cet appareil : une vérification Google autorisée est requise une seule fois.'
+        );
+        const cred = await signInWithPopup(auth, googleProvider);
+        user = cred.user;
+      }
+      if (!user) return false;
+
+      const acces = await verifierAccesBoutique(user, cible);
+      if (acces.statut === 'suspendue') {
+        setGoogleErreur(
+          "Cette boutique est actuellement suspendue. Contactez l'administrateur principal."
+        );
+        return false;
+      }
+      if (acces.statut === 'refuse' || !acces.autorise) {
+        setGoogleErreur(
+          `Ce compte Google n'est pas autorisé pour cette boutique (« ${cible} »).`
+        );
+        await signOut(auth);
+        return false;
+      }
+      if (!acces.isShopAdmin) {
+        return false;
+      }
+
+      const codeCloud = await fsLireCodeMaitreBoutique(cible);
+      codeMaitreCloudRef.current = codeCloud;
+      codeMaitreChargeRef.current = true;
+      if (codeCloud) {
+        setDonnees((prev) => ({
+          ...prev,
+          parametres: {
+            ...prev.parametres,
+            codeMaitreAdmin: codeCloud,
+          },
+        }));
+      }
+
+      const cloudSession = await authentifierUtilisateurAsync(
+        nomUtilisateur,
+        motDePasse,
+        donneesRef.current.utilisateurs,
+        codeCloud
+      );
+      if (!cloudSession) {
+        return false;
+      }
+
+      reinitSessionVersionRef.current = true;
+      definirVerrou(false, cible);
+      sessionRef.current = cloudSession;
+      setSession(cloudSession);
+      setPageActive(getPageDefautRole(cloudSession.role));
+      void activerSyncRef.current?.(user);
+      return true;
+    } catch (err) {
+      const code = (err as { code?: string })?.code ?? '';
+      if (code === 'auth/unauthorized-domain') {
+        setGoogleErreur(
+          `Ajoutez le domaine « ${window.location.hostname} » dans Firebase Auth (Authorized domains).`
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setGoogleErreur(
+          'Fenêtre Google bloquée par le navigateur. Autorisez les pop-ups puis réessayez.'
+        );
+      }
+      return false;
+    }
   };
 
   const gererDeconnexion = () => {
     // Verrouille la session locale sans supprimer le lien Google afin que
     // la prochaine connexion réactive automatiquement la synchronisation.
-    definirVerrou(true);
+    definirVerrou(true, shopIdRef.current);
     arreterEcouteRef.current?.();
     setCloudActif(false);
     setCloudConnexionEnCours(false);
@@ -776,9 +1055,12 @@ export default function App() {
   const gererDeconnexionCloud = async () => {
     arreterEcouteRef.current?.();
     dernierSnapshotCloudRef.current = {};
+    codeMaitreCloudRef.current = undefined;
+    codeMaitreChargeRef.current = false;
     setCloudActif(false);
     setCloudConnexionEnCours(false);
     setCloudEstAdmin(false);
+    setEstSuperAdminGlobal(false);
     setEmailsAutorises([]);
     if (auth.currentUser) {
       await signOut(auth);
@@ -786,8 +1068,51 @@ export default function App() {
     toast.succes('Cloud déconnecté', 'Vous pouvez maintenant relier un autre compte Google.');
   };
 
+  const changerBoutique = (nouveauShopId: string) => {
+    const cible = setShopIdActif(nouveauShopId);
+    if (cible === shopIdRef.current) {
+      setPageActive('parametres');
+      return;
+    }
+    // Coupe proprement l'ancienne boutique avant de charger la nouvelle (zéro mélange de données)
+    annulerTimerFile();
+    arreterEcouteRef.current?.();
+    dernierSnapshotCloudRef.current = {};
+    codeMaitreCloudRef.current = undefined;
+    codeMaitreChargeRef.current = false;
+    definirVerrou(false, cible);
+    shopIdRef.current = cible;
+    pretPourSauvegardeRef.current = aSauvegardeLocalStorage(cible);
+
+    const nouvelleBase = chargerBase(cible);
+    donneesRef.current = nouvelleBase;
+    setDonnees(nouvelleBase);
+    appliquerThemeDom(nouvelleBase.parametres.theme === 'sombre' ? 'sombre' : 'clair');
+    setActionsEnAttente(chargerFileAttenteCloud(cible).length);
+    setEmailsAutorises([]);
+    setCloudActif(false);
+    setCloudConnexionEnCours(Boolean(auth.currentUser));
+    setGoogleErreur('');
+    setShopIdActifState(cible);
+    setPageActive('produits');
+
+    try {
+      const lien = construireLienBoutique(cible);
+      window.history.replaceState({}, '', lien);
+    } catch {
+      // Ignoré si history API indisponible
+    }
+    toast.succes(
+      'Boutique changée',
+      cible === SHOP_ID_PRINCIPAL ? 'Retour sur la boutique principale.' : `Ouverture de « ${cible} ».`
+    );
+  };
+
+  const peutVoirSuperAdmin = estSuperAdminGlobal && shopIdActif === SHOP_ID_PRINCIPAL;
+
   const changerPage = (page: PageId) => {
     if (!session) return;
+    if (page === 'super_admin' && !peutVoirSuperAdmin) return;
     if (peutAccederPage(session.role, page)) {
       setPageActive(page);
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -826,6 +1151,7 @@ export default function App() {
       { type: 'modifier_produit', produit: produitFinal },
       'Impossible de modifier le produit en ligne.'
     );
+    journaliserAction('produit_modifie', `Produit modifié : ${produitFinal.nom}`);
   };
 
   const supprimerProduit = (id: string) => {
@@ -836,6 +1162,7 @@ export default function App() {
       produits: prev.produits.filter((p) => p.id !== id),
     }));
     envoyerOuEnfiler({ type: 'supprimer_produit', id }, 'Impossible de supprimer le produit en ligne.');
+    journaliserAction('produit_supprime', `Produit supprimé : ${cible.nom}`);
     toast.succes('Produit supprimé', `${cible.nom} a été retiré du catalogue.`);
   };
 
@@ -949,10 +1276,15 @@ export default function App() {
       { type: 'supprimer_vente', id, mouvementsRetour },
       "Impossible d'annuler la facture en ligne."
     );
+    journaliserAction(
+      'vente_annulee',
+      `Facture ${cible.numeroFacture} (${cible.total.toLocaleString('fr-FR')} ${donneesRef.current.parametres.devise})`
+    );
     toast.succes('Facture annulée', `${cible.numeroFacture} supprimée et stock restauré.`);
   };
 
   const supprimerChiffreAffaires = () => {
+    const nb = donneesRef.current.ventes.length;
     setDonnees((prev) => ({
       ...prev,
       ventes: [],
@@ -961,6 +1293,7 @@ export default function App() {
       { type: 'supprimer_ca' },
       "Impossible de réinitialiser le chiffre d'affaires en ligne."
     );
+    journaliserAction('ca_reinitialise', `Suppression de ${nb} vente(s)`);
     toast.succes("Chiffre d'affaires réinitialisé", 'Toutes les factures ont été supprimées.');
   };
 
@@ -1002,17 +1335,12 @@ export default function App() {
     );
   };
 
-  // --- Mouvement de stock manuel (entrée ou sortie) ---
+  // --- Mouvement de stock manuel (boutique, magasin ou transfert) ---
   const enregistrerMouvementStock = (mouvement: MouvementStock) => {
     setDonnees((prev) => {
-      const produitsMisAJour = prev.produits.map((p) => {
-        if (p.id !== mouvement.produitId) return p;
-        const nouveauStock =
-          mouvement.type === 'entree'
-            ? p.stock + mouvement.quantite
-            : Math.max(0, p.stock - mouvement.quantite);
-        return { ...p, stock: nouveauStock };
-      });
+      const produitsMisAJour = prev.produits.map((p) =>
+        appliquerMouvementSurProduit(p, mouvement)
+      );
 
       return {
         ...prev,
@@ -1024,24 +1352,52 @@ export default function App() {
       { type: 'mouvement_stock', mouvement },
       "Impossible d'enregistrer le mouvement de stock en ligne."
     );
-    toast.succes(
-      mouvement.type === 'entree' ? 'Entrée de stock enregistrée' : 'Sortie de stock enregistrée',
-      `${mouvement.nomProduit} (${mouvement.type === 'entree' ? '+' : '-'}${mouvement.quantite}).`
+    const libelleAudit =
+      mouvement.type === 'transfert_boutique'
+        ? `Transfert Magasin → Boutique : ${mouvement.nomProduit} (${mouvement.quantite})`
+        : mouvement.type === 'transfert_magasin'
+          ? `Retour Boutique → Magasin : ${mouvement.nomProduit} (${mouvement.quantite})`
+          : `${mouvement.emplacement === 'magasin' ? '[Magasin] ' : ''}${mouvement.nomProduit} (${
+              mouvement.type === 'entree' ? '+' : '-'
+            }${mouvement.quantite})`;
+    journaliserAction(
+      'stock_manuel',
+      `${libelleAudit}${mouvement.motif ? ` : ${mouvement.motif}` : ''}`
     );
+    if (mouvement.type === 'transfert_boutique') {
+      toast.succes(
+        'Transféré en boutique',
+        `${mouvement.quantite} × ${mouvement.nomProduit} déplacé(s) vers la boutique.`
+      );
+    } else if (mouvement.type === 'transfert_magasin') {
+      toast.succes(
+        'Retourné au magasin',
+        `${mouvement.quantite} × ${mouvement.nomProduit} remis en réserve.`
+      );
+    } else {
+      const lieu = mouvement.emplacement === 'magasin' ? ' (Magasin)' : '';
+      toast.succes(
+        mouvement.type === 'entree'
+          ? `Entrée de stock${lieu} enregistrée`
+          : `Sortie de stock${lieu} enregistrée`,
+        `${mouvement.nomProduit} (${mouvement.type === 'entree' ? '+' : '-'}${mouvement.quantite}).`
+      );
+    }
   };
 
   const enregistrerMouvementsStockLot = (mouvements: MouvementStock[]) => {
     if (mouvements.length === 0) return;
     setDonnees((prev) => {
-      const deltas = new Map<string, number>();
+      const mouvementsParProduit = new Map<string, MouvementStock[]>();
       for (const m of mouvements) {
-        const d = m.type === 'entree' ? m.quantite : -m.quantite;
-        deltas.set(m.produitId, (deltas.get(m.produitId) ?? 0) + d);
+        const liste = mouvementsParProduit.get(m.produitId) ?? [];
+        liste.push(m);
+        mouvementsParProduit.set(m.produitId, liste);
       }
       const produitsMisAJour = prev.produits.map((p) => {
-        const d = deltas.get(p.id);
-        if (!d) return p;
-        return { ...p, stock: Math.max(0, p.stock + d) };
+        const liste = mouvementsParProduit.get(p.id);
+        if (!liste) return p;
+        return liste.reduce((etat, m) => appliquerMouvementSurProduit(etat, m), p);
       });
       return {
         ...prev,
@@ -1053,6 +1409,7 @@ export default function App() {
       { type: 'mouvements_stock_lot', mouvements },
       "Impossible d'enregistrer l'inventaire en ligne."
     );
+    journaliserAction('stock_manuel', `Lot de ${mouvements.length} ajustement(s) de stock`);
     toast.succes(
       'Inventaire appliqué',
       `${mouvements.length} ajustement(s) de stock enregistré(s).`
@@ -1134,6 +1491,10 @@ export default function App() {
       { type: 'ajouter_utilisateur', utilisateur },
       "Impossible d'ajouter l'utilisateur en ligne."
     );
+    journaliserAction(
+      'utilisateur_cree',
+      `@${utilisateur.nomUtilisateur || utilisateur.nom} (${utilisateur.role})`
+    );
   };
 
   const modifierUtilisateur = (utilisateurModifie: Utilisateur) => {
@@ -1146,6 +1507,10 @@ export default function App() {
     envoyerOuEnfiler(
       { type: 'modifier_utilisateur', utilisateur: utilisateurModifie },
       "Impossible de modifier l'utilisateur en ligne."
+    );
+    journaliserAction(
+      'utilisateur_modifie',
+      `@${utilisateurModifie.nomUtilisateur || utilisateurModifie.nom} (${utilisateurModifie.role})`
     );
     setSession((prev) =>
       prev && prev.id === utilisateurModifie.id
@@ -1170,6 +1535,7 @@ export default function App() {
       { type: 'supprimer_utilisateur', id },
       "Impossible de supprimer l'utilisateur en ligne."
     );
+    journaliserAction('utilisateur_supprime', `@${cible.nomUtilisateur || cible.nom}`);
     toast.succes(
       'Utilisateur supprimé',
       `Compte "@${cible.nomUtilisateur || cible.nom}" supprimé.`
@@ -1185,6 +1551,7 @@ export default function App() {
       { type: 'sauvegarder_parametres', parametres },
       'Impossible de sauvegarder les paramètres en ligne.'
     );
+    journaliserAction('parametres_modifies', `Boutique : ${parametres.nomBoutique}`);
   };
 
   const changerTheme = (nouveauTheme: ThemeApparence) => {
@@ -1217,13 +1584,19 @@ export default function App() {
         parametres={donnees.parametres}
         onConnexion={gererConnexion}
         googleErreur={googleErreur}
+        infoPremiereConnexion={
+          shopIdActif !== SHOP_ID_PRINCIPAL && !donnees.parametres.codeMaitreAdmin
+        }
       />
     );
   }
 
-  const pageCourante = peutAccederPage(session.role, pageActive)
-    ? pageActive
-    : getPageDefautRole(session.role);
+  const pageCourante =
+    pageActive === 'super_admin' && peutVoirSuperAdmin
+      ? 'super_admin'
+      : peutAccederPage(session.role, pageActive) && pageActive !== 'super_admin'
+        ? pageActive
+        : getPageDefautRole(session.role);
 
   return (
     <div className="flex min-h-[100dvh] w-full overflow-x-clip bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
@@ -1250,6 +1623,7 @@ export default function App() {
           onBasculerMenuDesktop={basculerMenuDesktop}
           onAllerPage={changerPage}
           onDeconnexion={gererDeconnexion}
+          nomBoutique={donnees.parametres.nomBoutique}
         />
 
         <main className="flex-1 p-2.5 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:p-4 lg:pb-4">
@@ -1373,6 +1747,16 @@ export default function App() {
             />
           )}
 
+          {pageCourante === 'magasin' && (
+            <MagasinPage
+              produits={donnees.produits}
+              categories={donnees.categories}
+              mouvements={donnees.mouvementsStock}
+              devise={donnees.parametres.devise}
+              onEnregistrerMouvement={enregistrerMouvementStock}
+            />
+          )}
+
           {pageCourante === 'depenses' && (
             <DepensesPage
               depenses={donnees.depenses}
@@ -1422,7 +1806,21 @@ export default function App() {
               cloudEstAdmin={cloudEstAdmin}
               onConnexionGoogle={gererConnexionGoogle}
               onDeconnecterCloud={gererDeconnexionCloud}
-              onPousserLocalVersCloud={() => pousserBaseVersCloud(donneesRef.current, firebaseUser)}
+              onPousserLocalVersCloud={() =>
+                pousserBaseVersCloud(donneesRef.current, firebaseUser, shopIdActif)
+              }
+              estSuperAdminGlobal={peutVoirSuperAdmin}
+              onAllerSuperAdmin={() => changerPage('super_admin')}
+              onChargerAuditLogs={() => fsListerAuditLogs(shopIdActif, 20)}
+            />
+          )}
+
+          {pageCourante === 'super_admin' && peutVoirSuperAdmin && (
+            <SuperAdminPage
+              firebaseUser={firebaseUser}
+              shopIdActif={shopIdActif}
+              onRetourParametres={() => changerPage('parametres')}
+              onOuvrirBoutique={changerBoutique}
             />
           )}
         </main>

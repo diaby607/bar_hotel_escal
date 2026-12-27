@@ -34,9 +34,15 @@ import {
   fsSupprimerVente,
   fsValiderVente,
 } from './firestoreSync';
+import { getShopIdActif } from '../firebase';
+import { cleStockagePourBoutique } from './boutique';
 
 const CLE_FILE_ATTENTE = 'flash_shop_cloud_queue_v1';
 const MAX_ELEMENTS_FILE = 500;
+
+function cleFile(shopId?: string): string {
+  return cleStockagePourBoutique(CLE_FILE_ATTENTE, shopId ?? getShopIdActif());
+}
 
 export type PayloadActionCloud =
   | { type: 'ajouter_produit'; produit: Produit }
@@ -165,9 +171,9 @@ export function estErreurReseauTransitoire(error: unknown): boolean {
   );
 }
 
-export function chargerFileAttenteCloud(): ActionCloudEnAttente[] {
+export function chargerFileAttenteCloud(shopId?: string): ActionCloudEnAttente[] {
   try {
-    const brut = localStorage.getItem(CLE_FILE_ATTENTE);
+    const brut = localStorage.getItem(cleFile(shopId));
     if (!brut) return [];
     const parsed = JSON.parse(brut);
     if (!Array.isArray(parsed)) return [];
@@ -180,12 +186,13 @@ export function chargerFileAttenteCloud(): ActionCloudEnAttente[] {
   }
 }
 
-function sauvegarderFileAttenteCloud(file: ActionCloudEnAttente[]): void {
+function sauvegarderFileAttenteCloud(file: ActionCloudEnAttente[], shopId?: string): void {
+  const cle = cleFile(shopId);
   try {
     if (file.length === 0) {
-      localStorage.removeItem(CLE_FILE_ATTENTE);
+      localStorage.removeItem(cle);
     } else {
-      localStorage.setItem(CLE_FILE_ATTENTE, JSON.stringify(file.slice(-MAX_ELEMENTS_FILE)));
+      localStorage.setItem(cle, JSON.stringify(file.slice(-MAX_ELEMENTS_FILE)));
     }
   } catch {
     // Stockage saturé ou bloqué
@@ -200,20 +207,24 @@ function creerIdAction(): string {
  * Ajoute une opération à la file persistante avec regroupement léger des préférences/thème
  * tout en conservant strictement l'ordre FIFO pour les ventes, stocks et écritures financières.
  */
-export function enfilerActionCloud(payload: PayloadActionCloud): ActionCloudEnAttente[] {
-  const file = chargerFileAttenteCloud();
+export function enfilerActionCloud(
+  payload: PayloadActionCloud,
+  shopId?: string
+): ActionCloudEnAttente[] {
+  const cible = shopId ?? getShopIdActif();
+  const file = chargerFileAttenteCloud(cible);
 
   if (payload.type === 'changer_theme') {
     const filtree = file.filter((a) => a.payload.type !== 'changer_theme');
     filtree.push({ id: creerIdAction(), creeLe: new Date().toISOString(), tentatives: 0, payload });
-    sauvegarderFileAttenteCloud(filtree);
+    sauvegarderFileAttenteCloud(filtree, cible);
     return filtree;
   }
 
   if (payload.type === 'sauvegarder_parametres') {
     const filtree = file.filter((a) => a.payload.type !== 'sauvegarder_parametres');
     filtree.push({ id: creerIdAction(), creeLe: new Date().toISOString(), tentatives: 0, payload });
-    sauvegarderFileAttenteCloud(filtree);
+    sauvegarderFileAttenteCloud(filtree, cible);
     return filtree;
   }
 
@@ -232,7 +243,7 @@ export function enfilerActionCloud(payload: PayloadActionCloud): ActionCloudEnAt
     if (!avaitAjoutLocal) {
       filtree.push({ id: creerIdAction(), creeLe: new Date().toISOString(), tentatives: 0, payload });
     }
-    sauvegarderFileAttenteCloud(filtree);
+    sauvegarderFileAttenteCloud(filtree, cible);
     return filtree;
   }
 
@@ -265,7 +276,7 @@ export function enfilerActionCloud(payload: PayloadActionCloud): ActionCloudEnAt
         ...copie[idxAjout],
         payload: { type: 'ajouter_produit', produit: payload.produit },
       };
-      sauvegarderFileAttenteCloud(copie);
+      sauvegarderFileAttenteCloud(copie, cible);
       return copie;
     }
     const idxModif = file.findIndex(
@@ -277,7 +288,7 @@ export function enfilerActionCloud(payload: PayloadActionCloud): ActionCloudEnAt
     if (idxModif >= 0) {
       const copie = [...file];
       copie[idxModif] = { ...copie[idxModif], payload };
-      sauvegarderFileAttenteCloud(copie);
+      sauvegarderFileAttenteCloud(copie, cible);
       return copie;
     }
   }
@@ -292,7 +303,7 @@ export function enfilerActionCloud(payload: PayloadActionCloud): ActionCloudEnAt
         ...copie[idxAjout],
         payload: { type: 'ajouter_categorie', categorie: payload.categorie },
       };
-      sauvegarderFileAttenteCloud(copie);
+      sauvegarderFileAttenteCloud(copie, cible);
       return copie;
     }
     const idxModif = file.findIndex(
@@ -301,7 +312,7 @@ export function enfilerActionCloud(payload: PayloadActionCloud): ActionCloudEnAt
     if (idxModif >= 0) {
       const copie = [...file];
       copie[idxModif] = { ...copie[idxModif], payload };
-      sauvegarderFileAttenteCloud(copie);
+      sauvegarderFileAttenteCloud(copie, cible);
       return copie;
     }
   }
@@ -320,7 +331,7 @@ export function enfilerActionCloud(payload: PayloadActionCloud): ActionCloudEnAt
     if (!avaitAjoutLocal) {
       filtree.push({ id: creerIdAction(), creeLe: new Date().toISOString(), tentatives: 0, payload });
     }
-    sauvegarderFileAttenteCloud(filtree);
+    sauvegarderFileAttenteCloud(filtree, cible);
     return filtree;
   }
 
@@ -328,7 +339,7 @@ export function enfilerActionCloud(payload: PayloadActionCloud): ActionCloudEnAt
     ...file,
     { id: creerIdAction(), creeLe: new Date().toISOString(), tentatives: 0, payload },
   ];
-  sauvegarderFileAttenteCloud(suivante);
+  sauvegarderFileAttenteCloud(suivante, cible);
   return suivante;
 }
 
@@ -411,12 +422,14 @@ let vidageEnCours = false;
  */
 export async function viderFileAttenteCloud(
   isShopAdmin: boolean,
-  surProgression?: (restantes: number) => void
+  surProgression?: (restantes: number) => void,
+  shopId?: string
 ): Promise<ResultatVidageFile> {
+  const cible = shopId ?? getShopIdActif();
   if (vidageEnCours) {
     return {
       reussies: 0,
-      restantes: chargerFileAttenteCloud().length,
+      restantes: chargerFileAttenteCloud(cible).length,
       erreurReseau: false,
       erreursPermanentes: [],
     };
@@ -425,7 +438,7 @@ export async function viderFileAttenteCloud(
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return {
       reussies: 0,
-      restantes: chargerFileAttenteCloud().length,
+      restantes: chargerFileAttenteCloud(cible).length,
       erreurReseau: true,
       erreursPermanentes: [],
     };
@@ -439,26 +452,29 @@ export async function viderFileAttenteCloud(
   try {
     let garde = 0;
     while (garde < MAX_ELEMENTS_FILE * 2) {
+      if (getShopIdActif() !== cible) {
+        break;
+      }
       garde += 1;
-      const file = chargerFileAttenteCloud();
+      const file = chargerFileAttenteCloud(cible);
       const index = file.findIndex((item) => isShopAdmin || !actionNecessiteAdmin(item.payload.type));
       if (index === -1) break;
 
       const action = file[index];
       try {
         await executerPayloadCloud(action.payload, isShopAdmin);
-        const miseAJour = chargerFileAttenteCloud().filter((a) => a.id !== action.id);
-        sauvegarderFileAttenteCloud(miseAJour);
+        const miseAJour = chargerFileAttenteCloud(cible).filter((a) => a.id !== action.id);
+        sauvegarderFileAttenteCloud(miseAJour, cible);
         reussies += 1;
         surProgression?.(miseAJour.length);
       } catch (err) {
         if (estErreurReseauTransitoire(err)) {
           const message = err instanceof Error ? err.message : 'Réseau indisponible';
           const tentatives = action.tentatives + 1;
-          const modifiee = chargerFileAttenteCloud().map((a) =>
+          const modifiee = chargerFileAttenteCloud(cible).map((a) =>
             a.id === action.id ? { ...a, tentatives, derniereErreur: message } : a
           );
-          sauvegarderFileAttenteCloud(modifiee);
+          sauvegarderFileAttenteCloud(modifiee, cible);
           erreurReseau = true;
           break;
         }
@@ -469,8 +485,8 @@ export async function viderFileAttenteCloud(
             ? `Action "${action.payload.type}" refusée par le cloud.`
             : 'Action refusée par le cloud.';
         erreursPermanentes.push(message);
-        const sansAction = chargerFileAttenteCloud().filter((a) => a.id !== action.id);
-        sauvegarderFileAttenteCloud(sansAction);
+        const sansAction = chargerFileAttenteCloud(cible).filter((a) => a.id !== action.id);
+        sauvegarderFileAttenteCloud(sansAction, cible);
         surProgression?.(sansAction.length);
       }
     }
@@ -480,8 +496,16 @@ export async function viderFileAttenteCloud(
 
   return {
     reussies,
-    restantes: chargerFileAttenteCloud().length,
+    restantes: chargerFileAttenteCloud(cible).length,
     erreurReseau,
     erreursPermanentes,
   };
+}
+
+export function purgerFileAttenteBoutique(shopId: string): void {
+  try {
+    localStorage.removeItem(cleFile(shopId));
+  } catch {
+    // Ignoré
+  }
 }
