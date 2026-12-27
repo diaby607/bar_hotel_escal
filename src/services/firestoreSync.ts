@@ -1667,6 +1667,7 @@ export async function fsListerBoutiques(): Promise<InfosBoutique[]> {
             ? { telephoneGerant: data.telephoneGerant }
             : {}),
           sessionVersion: Number.isFinite(rawVer) && rawVer >= 1 ? Math.floor(rawVer) : 1,
+          ...(typeof data.pinDefini === 'boolean' ? { pinDefini: data.pinDefini } : {}),
           createdAt: formatTimestamp(data.createdAt),
           updatedAt: formatTimestamp(data.updatedAt),
         } satisfies InfosBoutique;
@@ -1869,6 +1870,11 @@ export async function fsCreerBoutique(
         : undefined;
     const statutPropre = normaliserStatutAbonnement(input.statutAbonnement);
 
+    const pinPropre = input.codeMaitreAdmin?.trim() ?? '';
+    if (pinPropre && !/^\d{4}$/.test(pinPropre)) {
+      throw new Error('Le code PIN doit contenir exactement 4 chiffres.');
+    }
+
     const payloadShop: Record<string, unknown> = {
       shopId: cible,
       name: nomPropre,
@@ -1876,6 +1882,7 @@ export async function fsCreerBoutique(
       seeded: false,
       actif: true,
       sessionVersion: 1,
+      pinDefini: Boolean(pinPropre),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -1895,7 +1902,7 @@ export async function fsCreerBoutique(
       telephone: input.telephone,
       adresse: input.adresse,
       nomGerant: input.nomGerant,
-      codeMaitreAdmin: input.codeMaitreAdmin,
+      codeMaitreAdmin: pinPropre || undefined,
       avecCategoriesDeBase: input.avecCategoriesDeBase,
     });
     const ops = await construireOperationsBase(baseVide, cible);
@@ -1925,6 +1932,7 @@ export async function fsCreerBoutique(
       seeded: true,
       actif: true,
       sessionVersion: 1,
+      pinDefini: Boolean(pinPropre),
       ...(notePropre ? { note: notePropre } : {}),
       ...(forfaitPropre !== undefined ? { forfaitMensuel: forfaitPropre } : {}),
       ...(dateFinPropre ? { dateFinAbonnement: dateFinPropre } : {}),
@@ -2037,12 +2045,12 @@ export async function fsLireCodeMaitreBoutique(shopId?: string): Promise<string 
 
 export async function fsModifierMotDePasseBoutique(
   shopId: string,
-  nouveauMotDePasse: string
+  nouveauPin: string
 ): Promise<void> {
   const cible = activeShopId(shopId);
-  const propre = nouveauMotDePasse.trim();
-  if (propre.length < 4 || propre.length > 64) {
-    throw new Error('Le mot de passe doit contenir entre 4 et 64 caractères.');
+  const propre = nouveauPin.trim();
+  if (!/^\d{4}$/.test(propre)) {
+    throw new Error('Le code PIN doit contenir exactement 4 chiffres.');
   }
   const path = `shops/${cible}/secrets/adminConfig`;
   try {
@@ -2050,6 +2058,10 @@ export async function fsModifierMotDePasseBoutique(
     await setDoc(doc(db, 'shops', cible, 'secrets', 'adminConfig'), {
       shopId: cible,
       codeMaitreAdmin: trunc(codeHache, 160),
+      updatedAt: serverTimestamp(),
+    });
+    await updateDoc(shopRef(cible), {
+      pinDefini: true,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {

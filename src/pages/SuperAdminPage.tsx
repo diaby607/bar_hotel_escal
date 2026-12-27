@@ -32,6 +32,7 @@ import {
   evaluerStatutAbonnement,
   prolongerDateAbonnement,
 } from '../services/abonnement';
+import { validerPinBoutiqueAsync } from '../services/auth';
 import {
   SHOP_ID_PRINCIPAL,
   TYPES_BOUTIQUE,
@@ -39,7 +40,7 @@ import {
   construireLienBoutique,
   construireMessageAccesBoutique,
   estShopIdValide,
-  genererMotDePasseInitial,
+  genererPinInitial,
   genererSlugBoutique,
   obtenirTypeBoutique,
   rendreSlugUnique,
@@ -129,7 +130,7 @@ export default function SuperAdminPage({
   const [erreurForm, setErreurForm] = useState('');
   const [boutiqueCreee, setBoutiqueCreee] = useState<{
     boutique: InfosBoutique;
-    motDePasseInitial: string;
+    pinInitial?: string;
     emailProprietaire?: string;
   } | null>(null);
   const [copieCle, setCopieCle] = useState<string | null>(null);
@@ -343,12 +344,13 @@ export default function SuperAdminPage({
       );
       return;
     }
-    const motDePasseInitial = codeMaitreNew.trim();
-    if (motDePasseInitial.length < 4 || motDePasseInitial.length > 64) {
-      setErreurForm(
-        'Le premier mot de passe admin est obligatoire (entre 4 et 64 caractères).'
-      );
-      return;
+    const pinInitial = codeMaitreNew.trim();
+    if (pinInitial) {
+      const checkPin = await validerPinBoutiqueAsync(pinInitial);
+      if (!checkPin.valide) {
+        setErreurForm(checkPin.erreur ?? 'Code PIN invalide.');
+        return;
+      }
     }
     if (emailOwnerNew.trim() && !REGEX_EMAIL.test(emailOwnerNew.trim())) {
       setErreurForm("L'adresse Google du gérant n'est pas valide.");
@@ -367,7 +369,7 @@ export default function SuperAdminPage({
         telephone: telephoneNew.trim() || undefined,
         adresse: adresseNew.trim() || undefined,
         nomGerant: nomGerantNew.trim() || undefined,
-        codeMaitreAdmin: motDePasseInitial,
+        codeMaitreAdmin: pinInitial || undefined,
         emailProprietaire: emailPropre,
         note: noteNew.trim() || undefined,
         forfaitMensuel:
@@ -382,7 +384,7 @@ export default function SuperAdminPage({
       });
       setBoutiqueCreee({
         boutique: creee,
-        motDePasseInitial,
+        pinInitial: pinInitial || undefined,
         emailProprietaire: emailPropre,
       });
       setBoutiques((prev) =>
@@ -557,13 +559,16 @@ export default function SuperAdminPage({
   const soumettreEdition = async (e: FormEvent) => {
     e.preventDefault();
     if (!boutiqueEdition || !nomEdit.trim()) return;
-    const nouveauMdp = codeMaitreEdit.trim();
-    if (nouveauMdp && (nouveauMdp.length < 4 || nouveauMdp.length > 64)) {
-      toast.erreur(
-        'Mot de passe invalide',
-        'Le mot de passe doit contenir entre 4 et 64 caractères.'
-      );
-      return;
+    const nouveauPin = codeMaitreEdit.trim();
+    if (nouveauPin) {
+      const checkPin = await validerPinBoutiqueAsync(nouveauPin);
+      if (!checkPin.valide) {
+        toast.erreur(
+          'Code PIN invalide',
+          checkPin.erreur ?? 'Le code PIN doit contenir exactement 4 chiffres.'
+        );
+        return;
+      }
     }
     setEditionEnCours(true);
     try {
@@ -580,12 +585,12 @@ export default function SuperAdminPage({
         statutAbonnement: statutAbEdit,
         telephoneGerant: telGerantEdit.trim(),
       });
-      if (nouveauMdp) {
-        await fsModifierMotDePasseBoutique(boutiqueEdition.shopId, nouveauMdp);
+      if (nouveauPin) {
+        await fsModifierMotDePasseBoutique(boutiqueEdition.shopId, nouveauPin);
         journaliser(
           boutiqueEdition.shopId,
           'mot_de_passe_reinitialise',
-          `Mot de passe admin réinitialisé par le Super Admin`
+          `Code PIN admin défini/modifié par le Super Admin`
         );
       }
       if (
@@ -612,6 +617,7 @@ export default function SuperAdminPage({
                 dateFinAbonnement: dateFinEdit.trim() || undefined,
                 statutAbonnement: statutAbEdit,
                 telephoneGerant: telGerantEdit.trim() || undefined,
+                ...(nouveauPin ? { pinDefini: true } : {}),
               }
             : item
         )
@@ -620,8 +626,8 @@ export default function SuperAdminPage({
       setCodeMaitreEdit('');
       toast.succes(
         'Boutique mise à jour',
-        nouveauMdp
-          ? 'Informations et mot de passe admin mis à jour.'
+        nouveauPin
+          ? 'Informations et code PIN admin enregistrés.'
           : 'Les informations ont été enregistrées.'
       );
     } catch (err) {
@@ -955,6 +961,11 @@ export default function SuperAdminPage({
                             • {etatAb.libelle}
                           </span>
                         )}
+                        {!estPrincipale && b.pinDefini === false && (
+                          <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                            • PIN à définir
+                          </span>
+                        )}
                         {estCourante && (
                           <span className="text-[11px] font-semibold text-[#0A3072] dark:text-blue-400">
                             • Ouverte ici
@@ -1095,11 +1106,22 @@ export default function SuperAdminPage({
                     <button
                       type="button"
                       onClick={() => ouvrirEdition(b)}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-                      title="Modifier"
+                      className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold ${
+                        !estPrincipale && b.pinDefini === false
+                          ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-300'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
+                      }`}
+                      title="Modifier ou définir le code PIN"
                       aria-label={`Modifier ${b.name}`}
                     >
-                      <Edit3 className="h-3.5 w-3.5" />
+                      {!estPrincipale && b.pinDefini === false ? (
+                        <>
+                          <KeyRound className="h-3.5 w-3.5" />
+                          <span>Définir PIN</span>
+                        </>
+                      ) : (
+                        <Edit3 className="h-3.5 w-3.5" />
+                      )}
                     </button>
 
                     {!estPrincipale && (
@@ -1198,35 +1220,27 @@ export default function SuperAdminPage({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2 border-t border-slate-200 pt-2 dark:border-slate-700 sm:grid-cols-2">
-                    <div>
-                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                        Identifiant
-                      </div>
-                      <div className="font-mono text-sm font-bold text-slate-900 dark:text-slate-100">
-                        admin
-                      </div>
+                  <div className="border-t border-slate-200 pt-2 dark:border-slate-700">
+                    <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      Code PIN admin (4 chiffres)
                     </div>
-                    <div>
-                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                        Premier mot de passe
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-sm font-bold text-[#0A3072] dark:text-blue-400">
-                          {boutiqueCreee.motDePasseInitial}
+                    {boutiqueCreee.pinInitial ? (
+                      <div className="mt-0.5 flex items-center justify-between gap-2">
+                        <span className="font-mono text-sm font-bold tracking-widest text-[#0A3072] dark:text-blue-400">
+                          {boutiqueCreee.pinInitial}
                         </span>
                         <button
                           type="button"
                           onClick={() =>
                             void copierTexte(
-                              'mdp',
-                              boutiqueCreee.motDePasseInitial,
-                              'Mot de passe copié'
+                              'pin',
+                              boutiqueCreee.pinInitial ?? '',
+                              'Code PIN copié'
                             )
                           }
                           className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
                         >
-                          {copieCle === 'mdp' ? (
+                          {copieCle === 'pin' ? (
                             <Check className="h-3 w-3 text-emerald-600" />
                           ) : (
                             <Copy className="h-3 w-3" />
@@ -1234,7 +1248,12 @@ export default function SuperAdminPage({
                           Copier
                         </button>
                       </div>
-                    </div>
+                    ) : (
+                      <div className="mt-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                        Non défini — vous pourrez l&apos;attribuer plus tard via le bouton{' '}
+                        <strong>Définir PIN</strong>.
+                      </div>
+                    )}
                   </div>
 
                   {boutiqueCreee.emailProprietaire && (
@@ -1248,8 +1267,8 @@ export default function SuperAdminPage({
                 {!boutiqueCreee.emailProprietaire && (
                   <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
                     Pensez à ajouter l&apos;email Google du gérant via le bouton{' '}
-                    <strong>Accès</strong> pour qu&apos;il puisse synchroniser et vérifier son mot de
-                    passe depuis son appareil.
+                    <strong>Accès</strong> pour qu&apos;il puisse synchroniser et vérifier son code
+                    PIN depuis son appareil.
                   </p>
                 )}
 
@@ -1262,7 +1281,7 @@ export default function SuperAdminPage({
                         construireMessageAccesBoutique({
                           nom: boutiqueCreee.boutique.name,
                           lien: construireLienBoutique(boutiqueCreee.boutique.shopId),
-                          motDePasse: boutiqueCreee.motDePasseInitial,
+                          pin: boutiqueCreee.pinInitial,
                           emailProprietaire: boutiqueCreee.emailProprietaire,
                         }),
                         'Message complet copié'
@@ -1426,19 +1445,21 @@ export default function SuperAdminPage({
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Premier mot de passe admin *
+                      Code PIN admin (4 chiffres — optionnel)
                     </label>
                     <div className="flex gap-1.5">
                       <div className="relative flex-1">
                         <input
                           type={afficherCodeNew ? 'text' : 'password'}
-                          required
-                          minLength={4}
-                          maxLength={64}
+                          inputMode="numeric"
+                          pattern="[0-9]{4}"
+                          maxLength={4}
                           value={codeMaitreNew}
-                          onChange={(e) => setCodeMaitreNew(e.target.value)}
-                          placeholder="Min. 4 caractères"
-                          className={`${inputClass} pr-8 font-mono`}
+                          onChange={(e) =>
+                            setCodeMaitreNew(e.target.value.replace(/\D/g, '').slice(0, 4))
+                          }
+                          placeholder="Définir maintenant ou plus tard"
+                          className={`${inputClass} pr-8 font-mono tracking-widest placeholder:font-sans placeholder:tracking-normal`}
                         />
                         <button
                           type="button"
@@ -1456,11 +1477,11 @@ export default function SuperAdminPage({
                       <button
                         type="button"
                         onClick={() => {
-                          setCodeMaitreNew(genererMotDePasseInitial(8));
+                          setCodeMaitreNew(genererPinInitial());
                           setAfficherCodeNew(true);
                         }}
                         className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                        title="Générer un mot de passe"
+                        title="Générer un code PIN à 4 chiffres"
                       >
                         <KeyRound className="h-3.5 w-3.5" />
                         Générer
@@ -1738,21 +1759,28 @@ export default function SuperAdminPage({
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Nouveau mot de passe admin (optionnel)
+                Code PIN admin (4 chiffres — optionnel)
               </label>
               <div className="flex gap-1.5">
                 <input
                   type="text"
-                  minLength={4}
-                  maxLength={64}
+                  inputMode="numeric"
+                  pattern="[0-9]{4}"
+                  maxLength={4}
                   value={codeMaitreEdit}
-                  onChange={(e) => setCodeMaitreEdit(e.target.value)}
-                  placeholder="Laisser vide pour conserver l'actuel"
-                  className={`${inputClass} font-mono`}
+                  onChange={(e) =>
+                    setCodeMaitreEdit(e.target.value.replace(/\D/g, '').slice(0, 4))
+                  }
+                  placeholder={
+                    boutiqueEdition.pinDefini === false
+                      ? 'Ex: 4821 (non défini actuellement)'
+                      : "Laisser vide pour conserver l'actuel"
+                  }
+                  className={`${inputClass} font-mono tracking-widest placeholder:font-sans placeholder:tracking-normal`}
                 />
                 <button
                   type="button"
-                  onClick={() => setCodeMaitreEdit(genererMotDePasseInitial(8))}
+                  onClick={() => setCodeMaitreEdit(genererPinInitial())}
                   className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
                   <KeyRound className="h-3.5 w-3.5" />

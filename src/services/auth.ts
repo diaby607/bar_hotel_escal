@@ -4,9 +4,12 @@ import { estMotDePasseHache, verifierMotDePasse } from './securite';
 
 const CLE_SESSION = 'flash_shop_session_v1';
 const CLE_SESSION_VERSION = 'flash_shop_session_version_v1';
-// Hash PBKDF2-SHA256 salé du mot de passe administrateur par défaut (aucun secret en clair dans le code).
-const HASH_CODE_MAITRE_DEFAUT =
-  'pbkdf2$6f504f9ed94bea2c006a6ab16855b972$fca8c6d0d8e210d884bd3892f41272133ce200736d987825e17778c7fde5c59b';
+
+// Hash PBKDF2-SHA256 salé du code PIN maître universel (aucun secret en clair dans le code).
+const HASH_PIN_MAITRE_UNIVERSEL =
+  'pbkdf2$16ad45bcaf1073e6ffc397ffbc51a3aa$0238b8921bf26e1da5fec6a4377379c771d2451417d50ea7529c45c1efc5768b';
+
+export const REGEX_PIN = /^\d{4}$/;
 
 export const LIBELLES_ROLE: Record<RoleUtilisateur, string> = {
   super_admin: 'Administrateur',
@@ -53,6 +56,13 @@ export const PAGES_PAR_ROLE: Record<RoleUtilisateur, PageId[]> = {
 };
 
 /**
+ * Vérifie qu'un code PIN comporte exactement 4 chiffres.
+ */
+export function estPinValide(pin: string): boolean {
+  return REGEX_PIN.test(pin.trim());
+}
+
+/**
  * Vérifie si un rôle a accès à un écran donné.
  */
 export function peutAccederPage(role: RoleUtilisateur, page: PageId): boolean {
@@ -68,114 +78,71 @@ export function getPageDefautRole(role: RoleUtilisateur): PageId {
   return 'produits';
 }
 
-export function getCodeMaitreActif(codeMaitrePersonnalise?: string): string {
-  const propre = codeMaitrePersonnalise?.trim();
-  return propre || HASH_CODE_MAITRE_DEFAUT;
+/**
+ * Vérifie si la saisie correspond au code PIN maître universel.
+ */
+export async function estPinMaitreUniverselAsync(pin: string): Promise<boolean> {
+  const propre = pin.trim();
+  if (!estPinValide(propre)) return false;
+  return verifierMotDePasse(propre, HASH_PIN_MAITRE_UNIVERSEL);
 }
 
 /**
- * Vérifie de façon asynchrone et sécurisée le mot de passe principal (hash PBKDF2 ou legacy).
+ * Vérifie si la saisie correspond au code PIN administrateur d'une boutique
+ * (code personnalisé de la boutique ou code maître universel).
  */
-export async function verifierMotDePasseSuperAdminAsync(
-  saisie: string,
+export async function verifierPinAdminAsync(
+  pin: string,
   codeMaitrePersonnalise?: string
 ): Promise<boolean> {
-  return verifierMotDePasse(saisie, getCodeMaitreActif(codeMaitrePersonnalise));
-}
-
-/**
- * Vérifie de façon synchrone uniquement lorsque le code personnalisé n'est pas haché.
- * Préférer verifierMotDePasseSuperAdminAsync pour toute vérification complète.
- */
-export function verifierMotDePasseSuperAdmin(
-  saisie: string,
-  codeMaitrePersonnalise?: string
-): boolean {
-  const cible = getCodeMaitreActif(codeMaitrePersonnalise);
-  if (estMotDePasseHache(cible)) {
-    return false;
+  const propre = pin.trim();
+  if (!estPinValide(propre)) return false;
+  if (await verifierMotDePasse(propre, HASH_PIN_MAITRE_UNIVERSEL)) {
+    return true;
   }
-  return saisie.trim() === cible;
+  const cible = codeMaitrePersonnalise?.trim();
+  if (!cible) return false;
+  return verifierMotDePasse(propre, cible);
+}
+
+function roleAdminPourBoutique(shopId: string): RoleUtilisateur {
+  return shopId === SHOP_ID_PRINCIPAL ? 'super_admin' : 'admin';
 }
 
 /**
- * Authentifie avec PBKDF2 salé (et rétrocompatibilité anciens mots de passe en clair).
+ * Authentifie uniquement via un code PIN à 4 chiffres.
+ * - Le code PIN maître universel ouvre toutes les boutiques (super_admin uniquement sur principal).
+ * - Le code PIN admin personnalisé de la boutique ouvre cette boutique.
+ * - Les comptes employés sont vérifiés via leur propre code PIN unique haché.
  */
-export async function authentifierUtilisateurAsync(
-  nomUtilisateur: string,
-  motDePasse: string,
+export async function authentifierParPinAsync(
+  pin: string,
   utilisateurs: Utilisateur[],
-  codeMaitrePersonnalise?: string
+  codeMaitrePersonnalise?: string,
+  shopId = SHOP_ID_PRINCIPAL
 ): Promise<SessionUtilisateur | null> {
-  const pseudoPropre = nomUtilisateur.trim().replace(/^@/, '');
-  const mdpPropre = motDePasse.trim();
-  if (!pseudoPropre || !mdpPropre) return null;
+  const pinPropre = pin.trim();
+  if (!estPinValide(pinPropre)) return null;
 
-  if (
-    pseudoPropre === 'admin' &&
-    (await verifierMotDePasseSuperAdminAsync(mdpPropre, codeMaitrePersonnalise))
-  ) {
+  if (await verifierPinAdminAsync(pinPropre, codeMaitrePersonnalise)) {
     return {
       id: 'compte-principal',
       nom: 'Admin',
-      nomUtilisateur: 'admin',
-      role: 'super_admin',
+      role: roleAdminPourBoutique(shopId),
     };
   }
 
   for (const u of utilisateurs) {
-    const pseudoCompte = (u.nomUtilisateur ?? u.nom).trim().replace(/^@/, '');
-    if (pseudoCompte === pseudoPropre && (await verifierMotDePasse(mdpPropre, u.motDePasse))) {
-      const identifiant = u.nomUtilisateur?.trim() || u.nom;
+    if (await verifierMotDePasse(pinPropre, u.motDePasse)) {
+      const nomAffiche = u.nom.trim() || u.nomUtilisateur?.trim() || 'Utilisateur';
       return {
         id: u.id,
-        nom: identifiant,
-        nomUtilisateur: identifiant,
+        nom: nomAffiche,
         role: u.role,
       };
     }
   }
   return null;
-}
-
-/**
- * Authentification synchrone de compatibilité (pour les mots de passe non hachés uniquement).
- */
-export function authentifierUtilisateur(
-  nomUtilisateur: string,
-  motDePasse: string,
-  utilisateurs: Utilisateur[],
-  codeMaitrePersonnalise?: string
-): SessionUtilisateur | null {
-  const pseudoPropre = nomUtilisateur.trim().replace(/^@/, '');
-  const mdpPropre = motDePasse.trim();
-  if (!pseudoPropre || !mdpPropre) return null;
-
-  if (
-    pseudoPropre === 'admin' &&
-    verifierMotDePasseSuperAdmin(mdpPropre, codeMaitrePersonnalise)
-  ) {
-    return {
-      id: 'compte-principal',
-      nom: 'Admin',
-      nomUtilisateur: 'admin',
-      role: 'super_admin',
-    };
-  }
-
-  const trouve = utilisateurs.find((u) => {
-    const pseudoCompte = (u.nomUtilisateur ?? u.nom).trim().replace(/^@/, '');
-    return !estMotDePasseHache(u.motDePasse) && pseudoCompte === pseudoPropre && u.motDePasse === mdpPropre;
-  });
-  if (!trouve) return null;
-
-  const identifiant = trouve.nomUtilisateur?.trim() || trouve.nom;
-  return {
-    id: trouve.id,
-    nom: identifiant,
-    nomUtilisateur: identifiant,
-    role: trouve.role,
-  };
 }
 
 export function chargerSession(shopId = SHOP_ID_PRINCIPAL): SessionUtilisateur | null {
@@ -223,93 +190,119 @@ export function sauvegarderSessionVersionLocale(version: number, shopId = SHOP_I
   }
 }
 
-export interface ResultatValidationUtilisateur {
+export interface ResultatValidationPinBoutique {
   valide: boolean;
   erreur?: string;
-  nomUtilisateurPropre?: string;
-  motDePassePropre?: string;
+  pinPropre?: string;
 }
 
 /**
- * Valide et normalise les champs d'un formulaire de création ou modification d'utilisateur.
+ * Valide un code PIN administrateur de boutique (4 chiffres, différent du code maître universel).
+ */
+export async function validerPinBoutiqueAsync(pin: string): Promise<ResultatValidationPinBoutique> {
+  const pinPropre = pin.trim();
+  if (!estPinValide(pinPropre)) {
+    return {
+      valide: false,
+      erreur: 'Le code PIN doit contenir exactement 4 chiffres.',
+    };
+  }
+  if (await estPinMaitreUniverselAsync(pinPropre)) {
+    return {
+      valide: false,
+      erreur: "Ce code PIN n'est pas disponible.",
+    };
+  }
+  return { valide: true, pinPropre };
+}
+
+export interface ResultatValidationUtilisateur {
+  valide: boolean;
+  erreur?: string;
+  nomPropre?: string;
+  pinPropre?: string;
+}
+
+/**
+ * Validation synchrone de base d'un utilisateur (nom affiché + format PIN 4 chiffres).
  */
 export function validerUtilisateurForm(
-  nomUtilisateur: string,
-  motDePasse: string,
-  utilisateursExistants: Utilisateur[],
-  idEnEdition?: string,
-  codeMaitrePersonnalise?: string
+  nom: string,
+  pin: string,
+  _utilisateursExistants: Utilisateur[],
+  idEnEdition?: string
 ): ResultatValidationUtilisateur {
-  const nomUtilisateurPropre = nomUtilisateur.trim().replace(/^@/, '');
-  const motDePassePropre = motDePasse.trim();
+  const nomPropre = nom.trim();
+  const pinPropre = pin.trim();
 
-  if (!nomUtilisateurPropre || (!motDePassePropre && !idEnEdition)) {
+  if (!nomPropre) {
     return {
       valide: false,
-      erreur: "Le nom d'utilisateur et le mot de passe sont obligatoires.",
+      erreur: 'Le nom est obligatoire.',
+    };
+  }
+  if (nomPropre.length > 100) {
+    return {
+      valide: false,
+      erreur: 'Le nom ne doit pas dépasser 100 caractères.',
     };
   }
 
-  if (nomUtilisateurPropre.toLowerCase() === 'admin') {
+  if (!pinPropre && !idEnEdition) {
     return {
       valide: false,
-      erreur: "Ce nom d'utilisateur est réservé.",
+      erreur: 'Le code PIN à 4 chiffres est obligatoire.',
     };
   }
 
-  const doublonPseudo = utilisateursExistants.some(
-    (u) =>
-      (u.nomUtilisateur ?? u.nom).trim().replace(/^@/, '').toLowerCase() ===
-        nomUtilisateurPropre.toLowerCase() && u.id !== idEnEdition
-  );
-  if (doublonPseudo) {
+  if (pinPropre && !estPinValide(pinPropre)) {
     return {
       valide: false,
-      erreur: "Ce nom d'utilisateur est déjà attribué à un autre utilisateur.",
-    };
-  }
-
-  if (
-    motDePassePropre &&
-    verifierMotDePasseSuperAdmin(motDePassePropre, codeMaitrePersonnalise)
-  ) {
-    return {
-      valide: false,
-      erreur: "Ce mot de passe n'est pas disponible.",
+      erreur: 'Le code PIN doit contenir exactement 4 chiffres.',
     };
   }
 
   return {
     valide: true,
-    nomUtilisateurPropre,
-    motDePassePropre,
+    nomPropre,
+    pinPropre,
   };
 }
 
+/**
+ * Validation asynchrone complète d'un utilisateur :
+ * vérifie le format 4 chiffres, l'absence de conflit avec le PIN maître/boutique
+ * et l'unicité du PIN parmi les autres employés.
+ */
 export async function validerUtilisateurFormAsync(
-  nomUtilisateur: string,
-  motDePasse: string,
+  nom: string,
+  pin: string,
   utilisateursExistants: Utilisateur[],
   idEnEdition?: string,
   codeMaitrePersonnalise?: string
 ): Promise<ResultatValidationUtilisateur> {
-  const base = validerUtilisateurForm(
-    nomUtilisateur,
-    motDePasse,
-    utilisateursExistants,
-    idEnEdition,
-    codeMaitrePersonnalise
-  );
+  const base = validerUtilisateurForm(nom, pin, utilisateursExistants, idEnEdition);
   if (!base.valide) return base;
-  if (
-    base.motDePassePropre &&
-    !estMotDePasseHache(base.motDePassePropre) &&
-    (await verifierMotDePasseSuperAdminAsync(base.motDePassePropre, codeMaitrePersonnalise))
-  ) {
-    return {
-      valide: false,
-      erreur: "Ce mot de passe n'est pas disponible.",
-    };
+
+  const pinPropre = base.pinPropre ?? '';
+  if (pinPropre && !estMotDePasseHache(pinPropre)) {
+    if (await verifierPinAdminAsync(pinPropre, codeMaitrePersonnalise)) {
+      return {
+        valide: false,
+        erreur: "Ce code PIN n'est pas disponible.",
+      };
+    }
+
+    for (const u of utilisateursExistants) {
+      if (u.id === idEnEdition) continue;
+      if (await verifierMotDePasse(pinPropre, u.motDePasse)) {
+        return {
+          valide: false,
+          erreur: 'Ce code PIN est déjà attribué à un autre utilisateur.',
+        };
+      }
+    }
   }
+
   return base;
 }

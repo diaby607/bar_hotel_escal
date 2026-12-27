@@ -98,7 +98,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'shopId', 'name', 'ownerId', 'seeded', 'actif', 'note',
           'forfaitMensuel', 'dateFinAbonnement', 'statutAbonnement',
-          'telephoneGerant', 'sessionVersion', 'createdAt', 'updatedAt'
+          'telephoneGerant', 'sessionVersion', 'pinDefini', 'createdAt', 'updatedAt'
         ]) &&
         data.shopId == shopId && isValidId(data.shopId) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
@@ -111,6 +111,7 @@ service cloud.firestore {
         (!('statutAbonnement' in data) || data.statutAbonnement in ['actif', 'essai', 'en_retard', 'expire']) &&
         isOptionalString(data, 'telephoneGerant', 40) &&
         (!('sessionVersion' in data) || (data.sessionVersion is int && data.sessionVersion >= 1)) &&
+        isOptionalBool(data, 'pinDefini') &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -360,7 +361,7 @@ service cloud.firestore {
       );
       allow list: if isAdmin();
       allow create: if isAdmin() && isValidId(shopId) && isValidShop(incoming(), shopId) && incoming().ownerId == request.auth.uid && incoming().createdAt == request.time && incoming().updatedAt == request.time;
-      allow update: if isValidShop(incoming(), shopId) && isAdmin() && isValidId(shopId) && incoming().ownerId == existing().ownerId && incoming().shopId == existing().shopId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'seeded', 'actif', 'note', 'forfaitMensuel', 'dateFinAbonnement', 'statutAbonnement', 'telephoneGerant', 'sessionVersion', 'updatedAt']);
+      allow update: if isValidShop(incoming(), shopId) && isAdmin() && isValidId(shopId) && incoming().ownerId == existing().ownerId && incoming().shopId == existing().shopId && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'seeded', 'actif', 'note', 'forfaitMensuel', 'dateFinAbonnement', 'statutAbonnement', 'telephoneGerant', 'sessionVersion', 'pinDefini', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(shopId) && shopId != 'principal';
 
       // Authorized Google emails (SHA-256 hash doc ID)

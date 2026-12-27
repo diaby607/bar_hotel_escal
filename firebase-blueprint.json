@@ -76,6 +76,10 @@
           "type": "number",
           "description": "Monotonic counter incremented to force remote sign-out on all devices for this shop."
         },
+        "pinDefini": {
+          "type": "boolean",
+          "description": "Indicates whether a custom 4-digit admin PIN has been configured for this shop."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

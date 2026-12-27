@@ -304,26 +304,16 @@ export function creerBaseInitialePourBoutique(shopId: string): BaseDonnees {
   return creerBaseVideBoutique('Boutique');
 }
 
-const ALPHABET_MDP = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-
 /**
- * Génère un premier mot de passe lisible sans caractères ambigus (0/O/1/l/I).
+ * Génère un code PIN initial aléatoire de 4 chiffres (1000 à 9999) sans zéro initial ambigu.
  */
-export function genererMotDePasseInitial(longueur = 8): string {
-  const taille = Math.max(4, Math.min(32, Math.floor(longueur)));
-  const valeurs = new Uint32Array(taille);
+export function genererPinInitial(): string {
+  const buf = new Uint32Array(1);
   if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(valeurs);
-  } else {
-    for (let i = 0; i < taille; i += 1) {
-      valeurs[i] = Math.floor(Math.random() * ALPHABET_MDP.length);
-    }
+    crypto.getRandomValues(buf);
+    return String(1000 + (buf[0] % 9000));
   }
-  let res = '';
-  for (let i = 0; i < taille; i += 1) {
-    res += ALPHABET_MDP[valeurs[i] % ALPHABET_MDP.length];
-  }
-  return res;
+  return String(1000 + Math.floor(Math.random() * 9000));
 }
 
 /**
@@ -332,14 +322,16 @@ export function genererMotDePasseInitial(longueur = 8): string {
 export function construireMessageAccesBoutique(params: {
   nom: string;
   lien: string;
-  motDePasse: string;
+  pin?: string;
   emailProprietaire?: string;
 }): string {
+  const pinPropre = params.pin?.trim();
   const lignes = [
     `Boutique : ${params.nom}`,
     `Lien d'accès : ${params.lien}`,
-    `Identifiant : admin`,
-    `Premier mot de passe : ${params.motDePasse}`,
+    pinPropre
+      ? `Code PIN (4 chiffres) : ${pinPropre}`
+      : "Code PIN : à définir et communiquer par l'administrateur",
   ];
   if (params.emailProprietaire?.trim()) {
     lignes.push(`Compte Google autorisé : ${params.emailProprietaire.trim()}`);

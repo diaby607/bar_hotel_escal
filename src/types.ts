@@ -238,6 +238,7 @@ export interface InfosBoutique {
   statutAbonnement?: StatutAbonnement;
   telephoneGerant?: string;
   sessionVersion?: number;
+  pinDefini?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }

@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { Eye, EyeOff, Lock, Trash2, X } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
-import { verifierMotDePasseSuperAdminAsync } from '../services/auth';
+import { verifierPinAdminAsync } from '../services/auth';
 import { RoleUtilisateur } from '../types';
 
 interface ModalSuppressionCAProps {
@@ -38,10 +38,10 @@ export default function ModalSuppressionCA({
     if (verification) return;
     if (!estSuperAdmin) {
       setVerification(true);
-      const valide = await verifierMotDePasseSuperAdminAsync(motDePasse, codeMaitreAdmin);
+      const valide = await verifierPinAdminAsync(motDePasse, codeMaitreAdmin);
       setVerification(false);
       if (!valide) {
-        const msg = 'Mot de passe Super Admin incorrect.';
+        const msg = 'Code PIN administrateur incorrect.';
         setErreur(msg);
         toast.erreur('Autorisation refusée', msg);
         return;
@@ -83,24 +83,27 @@ export default function ModalSuppressionCA({
           {!estSuperAdmin && (
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Mot de passe Super Admin requis
+                Code PIN administrateur (4 chiffres)
               </label>
               <div className="relative">
                 <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type={afficherMotDePasse ? 'text' : 'password'}
+                  inputMode="numeric"
+                  pattern="[0-9]{4}"
+                  maxLength={4}
                   required
                   value={motDePasse}
-                  onChange={(e) => setMotDePasse(e.target.value)}
-                  placeholder="Saisir le mot de passe"
-                  className="min-h-[44px] w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-11 text-sm text-slate-900 focus:border-red-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+                  onChange={(e) => setMotDePasse(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="••••"
+                  className="min-h-[44px] w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-11 font-mono text-sm tracking-widest text-slate-900 focus:border-red-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
                 />
                 <button
                   type="button"
                   onClick={() => setAfficherMotDePasse((v) => !v)}
                   className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
                   aria-label={
-                    afficherMotDePasse ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
+                    afficherMotDePasse ? 'Masquer le code PIN' : 'Afficher le code PIN'
                   }
                 >
                   {afficherMotDePasse ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

@@ -1,14 +1,17 @@
-import { FormEvent, useState } from 'react';
-import { Eye, EyeOff, Lock, LogIn, User } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Delete, Loader2, Lock } from 'lucide-react';
 import PWAInstallButton from '../components/PWAInstallButton';
 import { ParametresBoutique } from '../types';
 
 interface ConnexionPageProps {
   parametres: ParametresBoutique;
-  onConnexion: (nomUtilisateur: string, motDePasse: string) => boolean | Promise<boolean>;
+  onConnexion: (pin: string) => boolean | Promise<boolean>;
   googleErreur?: string;
   infoPremiereConnexion?: boolean;
 }
+
+const LONGUEUR_PIN = 4;
+const TOUCHES_CLAVIER = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
 
 /**
  * Illustration vectorielle 3D lumineuse du chariot bleu néon avec sac orange sur socle.
@@ -47,15 +50,11 @@ function ChariotNeon3D({ className = '' }: { className?: string }) {
         </filter>
       </defs>
 
-      {/* Halo sous le socle */}
       <ellipse cx="130" cy="206" rx="108" ry="30" fill="url(#pedestalGlow)" />
-
-      {/* Socle cylindrique lumineux */}
       <ellipse cx="130" cy="198" rx="84" ry="20" fill="#07225A" stroke="#38BDF8" strokeWidth="2.5" />
       <ellipse cx="130" cy="192" rx="84" ry="18" fill="#0B3280" stroke="#7DD3FC" strokeWidth="2" />
       <ellipse cx="130" cy="190" rx="68" ry="12" fill="#072154" stroke="#38BDF8" strokeOpacity="0.7" strokeWidth="1.5" />
 
-      {/* Sac shopping orange à l'intérieur du chariot */}
       <g filter="url(#neonGlow)">
         <path
           d="M116 74 C116 55, 146 55, 146 74"
@@ -73,9 +72,7 @@ function ChariotNeon3D({ className = '' }: { className?: string }) {
         />
       </g>
 
-      {/* Chariot 3D bleu néon */}
       <g filter="url(#neonGlow)">
-        {/* Poignée */}
         <path
           d="M42 82 L68 82 L88 152 L176 152"
           stroke="url(#cartBlue)"
@@ -83,13 +80,7 @@ function ChariotNeon3D({ className = '' }: { className?: string }) {
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <path
-          d="M36 82 L54 82"
-          stroke="#E0F2FE"
-          strokeWidth="7"
-          strokeLinecap="round"
-        />
-        {/* Panier principal */}
+        <path d="M36 82 L54 82" stroke="#E0F2FE" strokeWidth="7" strokeLinecap="round" />
         <path
           d="M74 96 L192 96 L176 152 L88 152 Z"
           fill="#1E40AF"
@@ -98,14 +89,11 @@ function ChariotNeon3D({ className = '' }: { className?: string }) {
           strokeWidth="5"
           strokeLinejoin="round"
         />
-        {/* Barres horizontales et verticales de la grille */}
         <line x1="80" y1="115" x2="186" y2="115" stroke="#7DD3FC" strokeWidth="3" strokeOpacity="0.85" />
         <line x1="84" y1="133" x2="181" y2="133" stroke="#7DD3FC" strokeWidth="3" strokeOpacity="0.85" />
         <line x1="102" y1="96" x2="108" y2="152" stroke="#7DD3FC" strokeWidth="3" strokeOpacity="0.85" />
         <line x1="130" y1="96" x2="132" y2="152" stroke="#7DD3FC" strokeWidth="3" strokeOpacity="0.85" />
         <line x1="158" y1="96" x2="155" y2="152" stroke="#7DD3FC" strokeWidth="3" strokeOpacity="0.85" />
-
-        {/* Base du châssis */}
         <path
           d="M88 152 L78 171 L172 171"
           stroke="url(#cartBlue)"
@@ -113,8 +101,6 @@ function ChariotNeon3D({ className = '' }: { className?: string }) {
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-
-        {/* Roues */}
         <circle cx="96" cy="183" r="10" fill="#07225A" stroke="#7DD3FC" strokeWidth="4" />
         <circle cx="96" cy="183" r="3.5" fill="#E0F2FE" />
         <circle cx="160" cy="183" r="10" fill="#07225A" stroke="#7DD3FC" strokeWidth="4" />
@@ -130,26 +116,96 @@ export default function ConnexionPage({
   googleErreur = '',
   infoPremiereConnexion = false,
 }: ConnexionPageProps) {
-  const [nomUtilisateur, setNomUtilisateur] = useState('');
-  const [motDePasse, setMotDePasse] = useState('');
-  const [afficherMotDePasse, setAfficherMotDePasse] = useState(false);
+  const [pin, setPin] = useState('');
   const [erreur, setErreur] = useState('');
   const [enCours, setEnCours] = useState(false);
+  const [secousse, setSecousse] = useState(false);
+  const soumissionEnCoursRef = useRef(false);
+  const timerResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const soumettre = async (e: FormEvent) => {
-    e.preventDefault();
-    if (enCours) return;
-    setEnCours(true);
-    setErreur('');
-    try {
-      const ok = await onConnexion(nomUtilisateur, motDePasse);
-      if (!ok) {
-        setErreur("Nom d'utilisateur ou mot de passe incorrect.");
+  useEffect(() => {
+    return () => {
+      if (timerResetRef.current) clearTimeout(timerResetRef.current);
+    };
+  }, []);
+
+  const verifierPin = useCallback(
+    async (valeur: string) => {
+      if (valeur.length !== LONGUEUR_PIN || soumissionEnCoursRef.current) return;
+      soumissionEnCoursRef.current = true;
+      setEnCours(true);
+      setErreur('');
+      try {
+        const ok = await onConnexion(valeur);
+        if (!ok) {
+          setErreur('Code PIN incorrect.');
+          setSecousse(true);
+          if (timerResetRef.current) clearTimeout(timerResetRef.current);
+          timerResetRef.current = setTimeout(() => {
+            setPin('');
+            setSecousse(false);
+          }, 420);
+        }
+      } finally {
+        soumissionEnCoursRef.current = false;
+        setEnCours(false);
       }
-    } finally {
-      setEnCours(false);
-    }
-  };
+    },
+    [onConnexion]
+  );
+
+  const ajouterChiffre = useCallback(
+    (chiffre: string) => {
+      if (enCours || soumissionEnCoursRef.current) return;
+      setErreur('');
+      setPin((prev) => {
+        if (prev.length >= LONGUEUR_PIN) return prev;
+        const suivant = prev + chiffre;
+        if (suivant.length === LONGUEUR_PIN) {
+          void verifierPin(suivant);
+        }
+        return suivant;
+      });
+    },
+    [enCours, verifierPin]
+  );
+
+  const effacerDernier = useCallback(() => {
+    if (enCours || soumissionEnCoursRef.current) return;
+    setErreur('');
+    setPin((prev) => prev.slice(0, -1));
+  }, [enCours]);
+
+  const toutEffacer = useCallback(() => {
+    if (enCours || soumissionEnCoursRef.current) return;
+    setErreur('');
+    setPin('');
+  }, [enCours]);
+
+  useEffect(() => {
+    const gererTouche = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const cible = e.target as HTMLElement | null;
+      if (cible && (cible.tagName === 'INPUT' || cible.tagName === 'TEXTAREA')) return;
+
+      if (/^\d$/.test(e.key)) {
+        e.preventDefault();
+        ajouterChiffre(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        effacerDernier();
+      } else if (e.key === 'Escape' || e.key === 'Delete') {
+        e.preventDefault();
+        toutEffacer();
+      } else if (e.key === 'Enter' && pin.length === LONGUEUR_PIN) {
+        e.preventDefault();
+        void verifierPin(pin);
+      }
+    };
+
+    window.addEventListener('keydown', gererTouche);
+    return () => window.removeEventListener('keydown', gererTouche);
+  }, [ajouterChiffre, effacerDernier, pin, toutEffacer, verifierPin]);
 
   const nomBoutique = parametres.nomBoutique?.trim() || 'Ma Boutique';
   const indexTiret = nomBoutique.indexOf('-');
@@ -169,7 +225,6 @@ export default function ConnexionPage({
             'radial-gradient(circle at 50% 45%, #0B3A9E 0%, #051D5C 48%, #020B26 100%)',
         }}
       >
-        {/* Vague haut-gauche bleue et orange */}
         <svg
           viewBox="0 0 600 420"
           className="absolute -left-20 -top-16 h-[300px] w-[420px] sm:h-[420px] sm:w-[580px]"
@@ -185,14 +240,8 @@ export default function ConnexionPage({
               <stop offset="100%" stopColor="#EA580C" />
             </linearGradient>
           </defs>
-          <path
-            d="M0 0 H460 C380 120 230 220 0 265 Z"
-            fill="url(#topBlueWave)"
-          />
-          <path
-            d="M0 0 H220 C175 78 96 142 0 170 Z"
-            fill="url(#topOrangeWave)"
-          />
+          <path d="M0 0 H460 C380 120 230 220 0 265 Z" fill="url(#topBlueWave)" />
+          <path d="M0 0 H220 C175 78 96 142 0 170 Z" fill="url(#topOrangeWave)" />
           <path
             d="M0 245 C195 205 335 110 425 0"
             stroke="#38BDF8"
@@ -201,7 +250,6 @@ export default function ConnexionPage({
           />
         </svg>
 
-        {/* Vague bas-droite bleue et orange */}
         <svg
           viewBox="0 0 600 420"
           className="absolute -bottom-16 -right-20 h-[280px] w-[400px] sm:h-[420px] sm:w-[580px]"
@@ -217,14 +265,8 @@ export default function ConnexionPage({
               <stop offset="100%" stopColor="#EA580C" />
             </linearGradient>
           </defs>
-          <path
-            d="M600 420 H140 C225 275 375 180 600 135 Z"
-            fill="url(#botBlueWave)"
-          />
-          <path
-            d="M600 420 H340 C405 315 485 245 600 220 Z"
-            fill="url(#botOrangeWave)"
-          />
+          <path d="M600 420 H140 C225 275 375 180 600 135 Z" fill="url(#botBlueWave)" />
+          <path d="M600 420 H340 C405 315 485 245 600 220 Z" fill="url(#botOrangeWave)" />
           <path
             d="M175 420 C265 290 405 190 600 148"
             stroke="#38BDF8"
@@ -233,10 +275,7 @@ export default function ConnexionPage({
           />
         </svg>
 
-        {/* Courbe fluide droite */}
         <div className="absolute -right-24 top-1/4 hidden h-[520px] w-[260px] rounded-full bg-blue-500/10 blur-3xl lg:block" />
-
-        {/* Chariot flouté en arrière-plan gauche (desktop) */}
         <div className="absolute bottom-14 left-[4%] hidden opacity-45 blur-[5px] lg:block">
           <ChariotNeon3D className="h-56 w-56" />
         </div>
@@ -244,7 +283,6 @@ export default function ConnexionPage({
 
       {/* Carte centrale glassmorphisme avec bordure cyan lumineuse */}
       <div className="relative z-10 w-full max-w-[740px] rounded-[28px] border border-cyan-300/60 bg-[#051B52] bg-gradient-to-br from-[#07266B]/75 via-[#051B52]/80 to-[#03123A]/85 px-6 py-7 shadow-[0_0_45px_rgba(34,211,238,0.28),inset_0_0_28px_rgba(59,130,246,0.25)] backdrop-blur-xl sm:px-10 sm:py-8">
-        {/* Reflet lumineux haut de carte */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-cyan-200/90 to-transparent"
@@ -266,99 +304,105 @@ export default function ConnexionPage({
           </div>
         </div>
 
-        {/* Corps 2 colonnes (Chariot 3D à gauche sur tablette/desktop + Formulaire à droite) */}
+        {/* Corps 2 colonnes (Chariot 3D à gauche sur tablette/desktop + Clavier PIN à droite) */}
         <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-[215px_1fr] md:gap-8">
           <div className="hidden items-center justify-center md:flex">
             <ChariotNeon3D className="h-52 w-52 drop-shadow-[0_10px_25px_rgba(37,99,235,0.45)]" />
           </div>
 
-          <form onSubmit={(e) => void soumettre(e)} className="space-y-4">
-            {(erreur || googleErreur) && (
+          <div className="mx-auto w-full max-w-[300px] space-y-4">
+            <div className="text-center">
+              <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-white">
+                <Lock className="h-4 w-4 text-[#FF951C]" />
+                <span>Code PIN à 4 chiffres</span>
+              </div>
+
+              {/* Indicateurs des 4 chiffres */}
               <div
-                role="alert"
-                className="rounded-xl border border-red-300/40 bg-red-500/85 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm"
+                className={`mt-4 flex items-center justify-center gap-4 transition-transform ${
+                  secousse ? 'translate-x-1.5' : ''
+                }`}
+                aria-label={`${pin.length} chiffres saisis sur ${LONGUEUR_PIN}`}
               >
-                {googleErreur || erreur}
+                {Array.from({ length: LONGUEUR_PIN }).map((_, idx) => {
+                  const rempli = idx < pin.length;
+                  const enErreur = Boolean(erreur) && rempli;
+                  return (
+                    <span
+                      key={idx}
+                      className={`h-4 w-4 rounded-full border-2 transition-all duration-150 ${
+                        enErreur
+                          ? 'scale-110 border-red-300 bg-red-400 shadow-[0_0_12px_rgba(248,113,113,0.85)]'
+                          : rempli
+                            ? 'scale-110 border-cyan-200 bg-[#FF951C] shadow-[0_0_14px_rgba(255,149,28,0.85)]'
+                            : 'border-cyan-300/60 bg-[#1B3E8C]/50'
+                      }`}
+                    />
+                  );
+                })}
               </div>
-            )}
 
-            <div>
-              <label
-                htmlFor="login-username"
-                className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-white sm:text-sm"
-              >
-                <User className="h-3.5 w-3.5 text-blue-100" />
-                <span>Nom utilisateur</span>
-                <span className="text-[#FF8A00]">*</span>
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#0A2E7A]">
-                  <User className="h-3.5 w-3.5" />
-                </span>
-                <input
-                  id="login-username"
-                  type="text"
-                  required
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  autoComplete="username"
-                  value={nomUtilisateur}
-                  onChange={(e) => setNomUtilisateur(e.target.value)}
-                  placeholder="Entrez votre nom d'utilisateur"
-                  className="min-h-[46px] w-full rounded-xl border border-blue-300/40 bg-[#1B3E8C]/70 py-2.5 pl-11 pr-3.5 text-sm text-white placeholder:text-blue-200/70 focus:border-cyan-300 focus:bg-[#1E469E]/85 focus:outline-none"
-                />
+              <div className="mt-2.5 flex min-h-[20px] items-center justify-center">
+                {enCours ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-cyan-200">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Vérification...
+                  </span>
+                ) : googleErreur || erreur ? (
+                  <span role="alert" className="text-center text-xs font-semibold text-red-200">
+                    {googleErreur || erreur}
+                  </span>
+                ) : (
+                  <span className="text-xs text-blue-200/80">
+                    Composez votre code d&apos;accès
+                  </span>
+                )}
               </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="login-password"
-                className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-white sm:text-sm"
-              >
-                <Lock className="h-3.5 w-3.5 text-blue-100" />
-                <span>Mot de passe</span>
-                <span className="text-[#FF8A00]">*</span>
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-[#0A2E7A]">
-                  <Lock className="h-3.5 w-3.5" />
-                </span>
-                <input
-                  id="login-password"
-                  type={afficherMotDePasse ? 'text' : 'password'}
-                  required
-                  autoComplete="current-password"
-                  value={motDePasse}
-                  onChange={(e) => setMotDePasse(e.target.value)}
-                  placeholder="Saisissez votre mot de passe"
-                  className="min-h-[46px] w-full rounded-xl border border-blue-300/40 bg-[#1B3E8C]/70 py-2.5 pl-11 pr-11 text-sm text-white placeholder:text-blue-200/70 focus:border-cyan-300 focus:bg-[#1E469E]/85 focus:outline-none"
-                />
+            {/* Pavé numérique tactile */}
+            <div className="grid grid-cols-3 gap-2.5" role="group" aria-label="Pavé numérique PIN">
+              {TOUCHES_CLAVIER.map((chiffre) => (
                 <button
+                  key={chiffre}
                   type="button"
-                  onClick={() => setAfficherMotDePasse((v) => !v)}
-                  className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-blue-100/85 hover:bg-white/10 hover:text-white"
-                  aria-label={
-                    afficherMotDePasse ? 'Masquer le mot de passe' : 'Afficher le mot de passe'
-                  }
-                  title={afficherMotDePasse ? 'Masquer' : 'Afficher'}
+                  disabled={enCours}
+                  onClick={() => ajouterChiffre(chiffre)}
+                  className="flex h-14 items-center justify-center rounded-2xl border border-blue-300/35 bg-[#1B3E8C]/65 text-xl font-bold text-white shadow-sm transition-all hover:border-cyan-300/70 hover:bg-[#234DA8]/85 active:scale-95 disabled:opacity-60"
                 >
-                  {afficherMotDePasse ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
+                  {chiffre}
                 </button>
-              </div>
-            </div>
+              ))}
 
-            <button
-              type="submit"
-              disabled={enCours}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#FF7A00] bg-gradient-to-r from-[#FF930F] to-[#FF6A00] text-sm font-bold text-white shadow-[0_8px_22px_rgba(255,115,0,0.45)] transition-all hover:from-[#FFA229] hover:to-[#FF7A14] active:scale-[0.99] disabled:opacity-70"
-            >
-              <LogIn className="h-4 w-4" />
-              <span>{enCours ? 'Vérification...' : 'Se connecter'}</span>
-            </button>
+              <button
+                type="button"
+                disabled={enCours || pin.length === 0}
+                onClick={toutEffacer}
+                className="flex h-14 items-center justify-center rounded-2xl border border-blue-300/25 bg-[#0F2C6B]/60 text-xs font-bold tracking-wide text-blue-100 transition-all hover:border-cyan-300/60 hover:bg-[#1B3E8C]/80 active:scale-95 disabled:opacity-40"
+                aria-label="Tout effacer"
+              >
+                EFFACER
+              </button>
+
+              <button
+                type="button"
+                disabled={enCours}
+                onClick={() => ajouterChiffre('0')}
+                className="flex h-14 items-center justify-center rounded-2xl border border-blue-300/35 bg-[#1B3E8C]/65 text-xl font-bold text-white shadow-sm transition-all hover:border-cyan-300/70 hover:bg-[#234DA8]/85 active:scale-95 disabled:opacity-60"
+              >
+                0
+              </button>
+
+              <button
+                type="button"
+                disabled={enCours || pin.length === 0}
+                onClick={effacerDernier}
+                className="flex h-14 items-center justify-center rounded-2xl border border-blue-300/25 bg-[#0F2C6B]/60 text-blue-100 transition-all hover:border-cyan-300/60 hover:bg-[#1B3E8C]/80 active:scale-95 disabled:opacity-40"
+                aria-label="Supprimer le dernier chiffre"
+              >
+                <Delete className="h-5 w-5" />
+              </button>
+            </div>
 
             <div className="space-y-2 pt-1">
               <PWAInstallButton variante="connexion" nomApp={nomBoutique} />
@@ -369,7 +413,7 @@ export default function ConnexionPage({
                 </p>
               )}
             </div>
-          </form>
+          </div>
         </div>
       </div>
     </div>

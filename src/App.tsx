@@ -25,8 +25,9 @@ import {
   construireLienBoutique,
 } from './services/boutique';
 import {
-  authentifierUtilisateurAsync,
+  authentifierParPinAsync,
   chargerSession,
+  estPinValide,
   getPageDefautRole,
   lireSessionVersionLocale,
   peutAccederPage,
@@ -919,19 +920,18 @@ export default function App() {
     }
   };
 
-  const gererConnexion = async (nomUtilisateur: string, motDePasse: string): Promise<boolean> => {
+  const gererConnexion = async (pin: string): Promise<boolean> => {
     const cible = shopIdRef.current;
-    const pseudoPropre = nomUtilisateur.trim().replace(/^@/, '');
-    const mdpPropre = motDePasse.trim();
-    if (!pseudoPropre || !mdpPropre) {
+    const pinPropre = pin.trim();
+    if (!estPinValide(pinPropre)) {
       return false;
     }
 
-    const locale = await authentifierUtilisateurAsync(
-      nomUtilisateur,
-      motDePasse,
+    const locale = await authentifierParPinAsync(
+      pinPropre,
       donneesRef.current.utilisateurs,
-      donneesRef.current.parametres.codeMaitreAdmin
+      donneesRef.current.parametres.codeMaitreAdmin,
+      cible
     );
     if (locale) {
       reinitSessionVersionRef.current = true;
@@ -950,10 +950,9 @@ export default function App() {
       return true;
     }
 
-    // Sur un nouvel appareil ou après une réinitialisation du mot de passe admin côté cloud,
-    // on vérifie via le compte Google autorisé tout en gardant le verrou actif tant que le mdp n'est pas validé.
+    // Sur un nouvel appareil ou après une réinitialisation du code PIN admin côté cloud,
+    // on vérifie via le compte Google autorisé tout en gardant le verrou actif tant que le PIN n'est pas validé.
     const peutVerifierCloud =
-      pseudoPropre === 'admin' &&
       typeof navigator !== 'undefined' &&
       navigator.onLine &&
       (Boolean(auth.currentUser) ||
@@ -1008,11 +1007,11 @@ export default function App() {
         }));
       }
 
-      const cloudSession = await authentifierUtilisateurAsync(
-        nomUtilisateur,
-        motDePasse,
+      const cloudSession = await authentifierParPinAsync(
+        pinPropre,
         donneesRef.current.utilisateurs,
-        codeCloud
+        codeCloud,
+        cible
       );
       if (!cloudSession) {
         return false;
@@ -1491,10 +1490,7 @@ export default function App() {
       { type: 'ajouter_utilisateur', utilisateur },
       "Impossible d'ajouter l'utilisateur en ligne."
     );
-    journaliserAction(
-      'utilisateur_cree',
-      `@${utilisateur.nomUtilisateur || utilisateur.nom} (${utilisateur.role})`
-    );
+    journaliserAction('utilisateur_cree', `${utilisateur.nom} (${utilisateur.role})`);
   };
 
   const modifierUtilisateur = (utilisateurModifie: Utilisateur) => {
@@ -1510,14 +1506,13 @@ export default function App() {
     );
     journaliserAction(
       'utilisateur_modifie',
-      `@${utilisateurModifie.nomUtilisateur || utilisateurModifie.nom} (${utilisateurModifie.role})`
+      `${utilisateurModifie.nom} (${utilisateurModifie.role})`
     );
     setSession((prev) =>
       prev && prev.id === utilisateurModifie.id
         ? {
             id: utilisateurModifie.id,
             nom: utilisateurModifie.nom,
-            nomUtilisateur: utilisateurModifie.nomUtilisateur,
             role: utilisateurModifie.role,
           }
         : prev
@@ -1535,11 +1530,8 @@ export default function App() {
       { type: 'supprimer_utilisateur', id },
       "Impossible de supprimer l'utilisateur en ligne."
     );
-    journaliserAction('utilisateur_supprime', `@${cible.nomUtilisateur || cible.nom}`);
-    toast.succes(
-      'Utilisateur supprimé',
-      `Compte "@${cible.nomUtilisateur || cible.nom}" supprimé.`
-    );
+    journaliserAction('utilisateur_supprime', cible.nom);
+    toast.succes('Utilisateur supprimé', `Compte « ${cible.nom} » supprimé.`);
   };
 
   const sauvegarderParametres = (parametres: ParametresBoutique) => {

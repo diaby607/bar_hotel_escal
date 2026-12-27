@@ -289,19 +289,18 @@ export function exporterDonneesExcel(donnees: BaseDonnees): void {
     'Catégories'
   );
 
-  // 8. Utilisateurs (sans mots de passe)
+  // 8. Utilisateurs (sans codes PIN)
   const lignesUtilisateurs =
     utilisateurs.length > 0
       ? utilisateurs.map((u) => ({
-          'Nom complet': u.nom,
-          "Nom d'utilisateur": u.nomUtilisateur ? `@${u.nomUtilisateur}` : '—',
+          Nom: u.nom,
           Rôle: LIBELLES_ROLE[u.role],
           'Date création': formatDateCourte(u.dateCreation),
         }))
       : [{ Information: 'Aucun utilisateur secondaire enregistré' }];
   XLSX.utils.book_append_sheet(
     wb,
-    creerFeuilleAvecLargeurs(lignesUtilisateurs, [24, 22, 18, 16]),
+    creerFeuilleAvecLargeurs(lignesUtilisateurs, [28, 18, 16]),
     'Utilisateurs'
   );
 
@@ -618,10 +617,9 @@ export async function exporterDonneesWord(donnees: BaseDonnees): Promise<void> {
     enfants.push(
       new Paragraph({ spacing: { before: 160, after: 80 } }),
       creerTableauWord(
-        ['Nom complet', "Nom d'utilisateur", 'Rôle', 'Date création'],
+        ['Nom', 'Rôle', 'Date création'],
         utilisateurs.map((u) => [
           u.nom,
-          u.nomUtilisateur ? `@${u.nomUtilisateur}` : '—',
           LIBELLES_ROLE[u.role],
           formatDateCourte(u.dateCreation),
         ])

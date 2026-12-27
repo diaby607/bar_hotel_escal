@@ -8,7 +8,7 @@ import {
   creerBaseInitialePourBoutique,
   creerBaseVideBoutique,
   estShopIdValide,
-  genererMotDePasseInitial,
+  genererPinInitial,
   genererSlugBoutique,
   rendreSlugUnique,
   resoudreShopId,
@@ -110,25 +110,32 @@ test('creerBaseInitialePourBoutique isole totalement les nouvelles boutiques de 
   );
 });
 
-test('genererMotDePasseInitial crée un code lisible de la bonne longueur sans caractères ambigus', () => {
-  const mdp = genererMotDePasseInitial(10);
-  assert.equal(mdp.length, 10);
-  assert.equal(/[0O1lI]/.test(mdp), false);
-  const court = genererMotDePasseInitial(2);
-  assert.equal(court.length, 4);
+test('genererPinInitial crée un code PIN de 4 chiffres différent de 0009', () => {
+  for (let i = 0; i < 25; i += 1) {
+    const pin = genererPinInitial();
+    assert.match(pin, /^\d{4}$/);
+    assert.notEqual(pin, '0009');
+  }
 });
 
-test('construireMessageAccesBoutique inclut le lien, identifiant, mot de passe et consigne installation', () => {
-  const msg = construireMessageAccesBoutique({
+test('construireMessageAccesBoutique inclut le lien, le code PIN optionnel et sans identifiant admin', () => {
+  const msgAvecPin = construireMessageAccesBoutique({
     nom: 'Snack La Paix',
     lien: 'https://barhotelescal.vercel.app/?boutique=snack-la-paix',
-    motDePasse: 'Abcd2345',
+    pin: '4821',
     emailProprietaire: 'gerant@gmail.com',
   });
-  assert.match(msg, /Snack La Paix/);
-  assert.match(msg, /https:\/\/barhotelescal\.vercel\.app\/\?boutique=snack-la-paix/);
-  assert.match(msg, /admin/);
-  assert.match(msg, /Abcd2345/);
-  assert.match(msg, /gerant@gmail\.com/);
-  assert.match(msg, /Installer l'application/);
+  assert.match(msgAvecPin, /Snack La Paix/);
+  assert.match(msgAvecPin, /https:\/\/barhotelescal\.vercel\.app\/\?boutique=snack-la-paix/);
+  assert.doesNotMatch(msgAvecPin, /Identifiant\s*:/i);
+  assert.match(msgAvecPin, /4821/);
+  assert.match(msgAvecPin, /gerant@gmail\.com/);
+  assert.match(msgAvecPin, /Installer l'application/);
+
+  const msgSansPin = construireMessageAccesBoutique({
+    nom: 'Boutique Mode',
+    lien: 'https://barhotelescal.vercel.app/?boutique=boutique-mode',
+  });
+  assert.match(msgSansPin, /à définir et communiquer/i);
+  assert.doesNotMatch(msgSansPin, /Identifiant\s*:/i);
 });

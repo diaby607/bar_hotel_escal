@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  authentifierUtilisateurAsync,
+  authentifierParPinAsync,
+  estPinValide,
   peutAccederPage,
+  validerPinBoutiqueAsync,
   validerUtilisateurFormAsync,
 } from './auth';
 import { hacherMotDePasse } from './securite';
@@ -11,9 +13,8 @@ import { Utilisateur } from '../types';
 const utilisateursMock: Utilisateur[] = [
   {
     id: 'usr-1',
-    nom: 'ibrahim.compta',
-    nomUtilisateur: 'ibrahim.compta',
-    motDePasse: 'secret123',
+    nom: 'Ibrahim',
+    motDePasse: '2468',
     role: 'comptable',
     dateCreation: '2026-01-01T00:00:00.000Z',
   },
@@ -31,78 +32,79 @@ test('peutAccederPage accorde utilisateurs et parametres aux admins uniquement',
   assert.equal(peutAccederPage('caissier', 'parametres'), false);
 });
 
-test('validerUtilisateurFormAsync refuse les champs vides, admin reserve, doublons et code maitre', async () => {
-  assert.equal((await validerUtilisateurFormAsync('', 'abc', utilisateursMock)).valide, false);
-  assert.equal((await validerUtilisateurFormAsync('  @Admin ', 'abc', utilisateursMock)).valide, false);
-  assert.equal((await validerUtilisateurFormAsync('IBRAHIM.COMPTA', 'abc', utilisateursMock)).valide, false);
-  assert.equal((await validerUtilisateurFormAsync('fatou', '900703', utilisateursMock)).valide, false);
+test('estPinValide accepte uniquement 4 chiffres', () => {
+  assert.equal(estPinValide('0009'), true);
+  assert.equal(estPinValide('4821'), true);
+  assert.equal(estPinValide('123'), false);
+  assert.equal(estPinValide('12345'), false);
+  assert.equal(estPinValide('abcd'), false);
+  assert.equal(estPinValide('12a4'), false);
 });
 
-test('validerUtilisateurFormAsync autorise la modification sans faux doublon et normalise @', async () => {
-  const resEdition = await validerUtilisateurFormAsync(
-    ' @ibrahim.compta ',
-    'nouveau123',
-    utilisateursMock,
-    'usr-1'
-  );
-  assert.equal(resEdition.valide, true);
-  assert.equal(resEdition.nomUtilisateurPropre, 'ibrahim.compta');
-  assert.equal(resEdition.motDePassePropre, 'nouveau123');
+test('validerPinBoutiqueAsync refuse les formats invalides et le code PIN universel', async () => {
+  assert.equal((await validerPinBoutiqueAsync('12')).valide, false);
+  assert.equal((await validerPinBoutiqueAsync('12345')).valide, false);
+  assert.equal((await validerPinBoutiqueAsync('0009')).valide, false);
+  assert.equal((await validerPinBoutiqueAsync('4821')).valide, true);
 });
 
-test('authentifierUtilisateurAsync connecte le super admin (hash PBKDF2) et les utilisateurs secondaires', async () => {
-  assert.equal(await authentifierUtilisateurAsync('admin', '00223', utilisateursMock), null);
-  const adminSession = await authentifierUtilisateurAsync('admin', '900703', utilisateursMock);
-  assert.equal(adminSession?.role, 'super_admin');
+test('validerUtilisateurFormAsync refuse nom vide, PIN non 4 chiffres, PIN universel et doublons', async () => {
+  assert.equal((await validerUtilisateurFormAsync('', '4821', utilisateursMock)).valide, false);
+  assert.equal((await validerUtilisateurFormAsync('Fatou', '123', utilisateursMock)).valide, false);
+  assert.equal((await validerUtilisateurFormAsync('Fatou', '12345', utilisateursMock)).valide, false);
+  assert.equal((await validerUtilisateurFormAsync('Fatou', 'abcd', utilisateursMock)).valide, false);
+  assert.equal((await validerUtilisateurFormAsync('Fatou', '0009', utilisateursMock)).valide, false);
+  assert.equal((await validerUtilisateurFormAsync('Fatou', '2468', utilisateursMock)).valide, false);
+});
 
-  const comptaSession = await authentifierUtilisateurAsync(
-    '@ibrahim.compta',
-    'secret123',
-    utilisateursMock
-  );
-  assert.equal(comptaSession?.role, 'comptable');
-  assert.equal(comptaSession?.id, 'usr-1');
+test('validerUtilisateurFormAsync autorise la modification sans faux doublon et sans changer le PIN', async () => {
+  const memeUser = await validerUtilisateurFormAsync(' Ibrahim ', '2468', utilisateursMock, 'usr-1');
+  assert.equal(memeUser.valide, true);
+  assert.equal(memeUser.nomPropre, 'Ibrahim');
+  assert.equal(memeUser.pinPropre, '2468');
 
-  const mdpHache = await hacherMotDePasse('PassSecurise#2026');
-  const usersHaches: Utilisateur[] = [
-    { ...utilisateursMock[0], motDePasse: mdpHache },
-  ];
-  const sessionHachee = await authentifierUtilisateurAsync(
-    'ibrahim.compta',
-    'PassSecurise#2026',
-    usersHaches
-  );
-  assert.equal(sessionHachee?.role, 'comptable');
+  const sansChangerPin = await validerUtilisateurFormAsync('Ibrahim K.', '', utilisateursMock, 'usr-1');
+  assert.equal(sansChangerPin.valide, true);
+  assert.equal(sansChangerPin.nomPropre, 'Ibrahim K.');
+  assert.equal(sansChangerPin.pinPropre, '');
+
+  const creationValide = await validerUtilisateurFormAsync('Fatou', '5913', utilisateursMock);
+  assert.equal(creationValide.valide, true);
+  assert.equal(creationValide.nomPropre, 'Fatou');
+  assert.equal(creationValide.pinPropre, '5913');
+});
+
+test('authentifierParPinAsync ouvre toutes les boutiques avec 0009 sans exposer super_admin ailleurs', async () => {
+  const sessionPrincipale = await authentifierParPinAsync('0009', utilisateursMock, undefined, 'principal');
+  assert.equal(sessionPrincipale?.role, 'super_admin');
+
+  const sessionBoutique = await authentifierParPinAsync('0009', utilisateursMock, undefined, 'boutique-mode');
+  assert.equal(sessionBoutique?.role, 'admin');
+});
+
+test('authentifierParPinAsync connecte le code PIN boutique et les employés hachés', async () => {
+  const hashBoutique = await hacherMotDePasse('7319');
+  const sessionShop = await authentifierParPinAsync('7319', utilisateursMock, hashBoutique, 'boutique-mode');
+  assert.equal(sessionShop?.role, 'admin');
+
+  // 0009 ouvre toujours même si un PIN personnalisé est défini
+  const sessionMaster = await authentifierParPinAsync('0009', utilisateursMock, hashBoutique, 'boutique-mode');
+  assert.equal(sessionMaster?.role, 'admin');
+
+  // Employé avec PIN haché PBKDF2
+  const pinHache = await hacherMotDePasse('2468');
+  const usersHaches: Utilisateur[] = [{ ...utilisateursMock[0], motDePasse: pinHache }];
+  const sessionEmploye = await authentifierParPinAsync('2468', usersHaches, hashBoutique, 'boutique-mode');
+  assert.equal(sessionEmploye?.role, 'comptable');
+  assert.equal(sessionEmploye?.id, 'usr-1');
+  assert.equal(sessionEmploye?.nom, 'Ibrahim');
+
+  // Un autre employé ne peut pas reprendre le PIN de la boutique
   assert.equal(
-    await authentifierUtilisateurAsync('ibrahim.compta', 'mauvais', usersHaches),
-    null
-  );
-});
-
-test('authentifierUtilisateurAsync respecte strictement les majuscules et minuscules', async () => {
-  assert.equal(await authentifierUtilisateurAsync('Admin', '900703', utilisateursMock), null);
-  assert.equal(await authentifierUtilisateurAsync('ADMIN', '900703', utilisateursMock), null);
-  assert.equal(await authentifierUtilisateurAsync('Ibrahim.compta', 'secret123', utilisateursMock), null);
-  assert.equal(await authentifierUtilisateurAsync('IBRAHIM.COMPTA', 'secret123', utilisateursMock), null);
-  assert.equal(await authentifierUtilisateurAsync('ibrahim.compta', 'Secret123', utilisateursMock), null);
-});
-
-test('authentifierUtilisateurAsync utilise le mot de passe administrateur personnalisé lorsqu il est défini', async () => {
-  const hashCustom = await hacherMotDePasse('Mali2026!');
-  assert.equal(
-    await authentifierUtilisateurAsync('admin', '900703', utilisateursMock, hashCustom),
-    null
-  );
-  const custom = await authentifierUtilisateurAsync(
-    'admin',
-    'Mali2026!',
-    utilisateursMock,
-    hashCustom
-  );
-  assert.equal(custom?.role, 'super_admin');
-  assert.equal(
-    (await validerUtilisateurFormAsync('fatou', 'Mali2026!', utilisateursMock, undefined, hashCustom))
-      .valide,
+    (await validerUtilisateurFormAsync('Awa', '7319', usersHaches, undefined, hashBoutique)).valide,
     false
   );
+
+  // Mauvais PIN refusé
+  assert.equal(await authentifierParPinAsync('9999', usersHaches, hashBoutique, 'boutique-mode'), null);
 });
