@@ -148,6 +148,11 @@ export default function SuperAdminPage({
   const [dateFinEdit, setDateFinEdit] = useState('');
   const [statutAbEdit, setStatutAbEdit] = useState<StatutAbonnement>('actif');
   const [telGerantEdit, setTelGerantEdit] = useState('');
+  const [emailGerantEdit, setEmailGerantEdit] = useState('');
+  const [emailGerantEditInitial, setEmailGerantEditInitial] = useState('');
+  const [emailGerantEditHash, setEmailGerantEditHash] = useState<string | null>(null);
+  const [emailGerantEditNom, setEmailGerantEditNom] = useState('');
+  const [emailGerantEditChargement, setEmailGerantEditChargement] = useState(false);
   const [codeMaitreEdit, setCodeMaitreEdit] = useState('');
   const [editionEnCours, setEditionEnCours] = useState(false);
 
@@ -611,7 +616,40 @@ export default function SuperAdminPage({
     setDateFinEdit(b.dateFinAbonnement ?? '');
     setStatutAbEdit(b.statutAbonnement ?? 'actif');
     setTelGerantEdit(b.telephoneGerant ?? '');
+    setEmailGerantEdit('');
+    setEmailGerantEditInitial('');
+    setEmailGerantEditHash(null);
+    setEmailGerantEditNom('');
     setCodeMaitreEdit('');
+    if (b.shopId === SHOP_ID_PRINCIPAL) {
+      setEmailGerantEditChargement(false);
+      return;
+    }
+    const shopCible = b.shopId;
+    setEmailGerantEditChargement(true);
+    void fsListerEmailsBoutique(shopCible)
+      .then((liste) => {
+        setBoutiqueEdition((courante) => {
+          if (!courante || courante.shopId !== shopCible) return courante;
+          const nonSuper = liste.filter(
+            (item) => item.email.trim().toLowerCase() !== ADMIN_EMAIL.toLowerCase()
+          );
+          const principal = nonSuper.find((item) => item.role === 'admin') ?? nonSuper[0];
+          if (principal) {
+            setEmailGerantEdit(principal.email);
+            setEmailGerantEditInitial(principal.email.trim().toLowerCase());
+            setEmailGerantEditHash(principal.id);
+            setEmailGerantEditNom(principal.nom);
+          }
+          return courante;
+        });
+      })
+      .catch((err) => {
+        console.error('Erreur lecture email gérant:', err);
+      })
+      .finally(() => {
+        setEmailGerantEditChargement(false);
+      });
   };
 
   const soumettreEdition = async (e: FormEvent) => {
@@ -624,6 +662,24 @@ export default function SuperAdminPage({
         toast.erreur(
           'Code PIN invalide',
           checkPin.erreur ?? 'Le code PIN doit contenir exactement 4 chiffres.'
+        );
+        return;
+      }
+    }
+    const emailPropre = emailGerantEdit.trim().toLowerCase();
+    const emailModifie =
+      boutiqueEdition.shopId !== SHOP_ID_PRINCIPAL &&
+      !emailGerantEditChargement &&
+      emailPropre !== emailGerantEditInitial;
+    if (emailModifie && emailPropre) {
+      if (!REGEX_EMAIL.test(emailPropre)) {
+        toast.erreur('Email invalide', "L'adresse Gmail du gérant n'est pas valide.");
+        return;
+      }
+      if (emailPropre === ADMIN_EMAIL.toLowerCase()) {
+        toast.attention(
+          'Compte déjà administrateur',
+          'Saisissez l’adresse Gmail du gérant : votre compte Super Admin a déjà accès à toutes les boutiques.'
         );
         return;
       }
@@ -643,6 +699,44 @@ export default function SuperAdminPage({
         statutAbonnement: statutAbEdit,
         telephoneGerant: telGerantEdit.trim(),
       });
+      let sessionVerMaj: number | undefined;
+      if (emailModifie && emailPropre && firebaseUser) {
+        const nomContact = emailGerantEditNom.trim() || nomEdit.trim();
+        if (emailGerantEditHash) {
+          const { emailChange } = await fsRemplacerEmailAutorise(
+            emailGerantEditHash,
+            emailPropre,
+            nomContact,
+            'admin',
+            firebaseUser.uid,
+            boutiqueEdition.shopId
+          );
+          if (emailChange) {
+            sessionVerMaj = await fsForcerDeconnexionBoutique(boutiqueEdition.shopId);
+            journaliser(
+              boutiqueEdition.shopId,
+              'deconnexion_forcee',
+              `Email gérant remplacé (${emailGerantEditInitial} → ${emailPropre})`
+            );
+          }
+        } else {
+          await fsAjouterEmailAutorise(
+            emailPropre,
+            nomContact,
+            'admin',
+            firebaseUser.uid,
+            boutiqueEdition.shopId
+          );
+        }
+        const listeEmails = await fsListerEmailsBoutique(boutiqueEdition.shopId);
+        setStats((prev) => ({
+          ...prev,
+          [boutiqueEdition.shopId]: {
+            ...(prev[boutiqueEdition.shopId] ?? { produits: 0, ventes: 0, emails: 0, caTotal: 0 }),
+            emails: listeEmails.length,
+          },
+        }));
+      }
       if (nouveauPin) {
         await fsModifierMotDePasseBoutique(boutiqueEdition.shopId, nouveauPin);
         journaliser(
@@ -675,6 +769,7 @@ export default function SuperAdminPage({
                 dateFinAbonnement: dateFinEdit.trim() || undefined,
                 statutAbonnement: statutAbEdit,
                 telephoneGerant: telGerantEdit.trim() || undefined,
+                ...(sessionVerMaj !== undefined ? { sessionVersion: sessionVerMaj } : {}),
                 ...(nouveauPin ? { pinDefini: true } : {}),
               }
             : item
@@ -684,9 +779,11 @@ export default function SuperAdminPage({
       setCodeMaitreEdit('');
       toast.succes(
         'Boutique mise à jour',
-        nouveauPin
-          ? 'Informations et code PIN admin enregistrés.'
-          : 'Les informations ont été enregistrées.'
+        emailModifie && emailPropre
+          ? 'Informations et email du gérant enregistrés.'
+          : nouveauPin
+            ? 'Informations et code PIN admin enregistrés.'
+            : 'Les informations ont été enregistrées.'
       );
     } catch (err) {
       console.error('Erreur édition boutique:', err);
@@ -893,7 +990,7 @@ export default function SuperAdminPage({
   };
 
   const inputClass =
-    'h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500';
+    'h-9 w-full min-w-0 max-w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500';
 
   return (
     <div className="space-y-3">
@@ -1707,7 +1804,7 @@ export default function SuperAdminPage({
                       <option value="expire">Expiré</option>
                     </select>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                       Fin d&apos;abonnement
                     </label>
@@ -1715,7 +1812,7 @@ export default function SuperAdminPage({
                       type="date"
                       value={dateFinNew}
                       onChange={(e) => setDateFinNew(e.target.value)}
-                      className={inputClass}
+                      className={`${inputClass} block appearance-none`}
                     />
                     <div className="mt-1.5 flex items-center gap-1">
                       <input
@@ -1832,7 +1929,7 @@ export default function SuperAdminPage({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-sm">
           <form
             onSubmit={(e) => void soumettreEdition(e)}
-            className="w-full max-w-md space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-slate-900 sm:p-5"
+            className="max-h-[90dvh] w-full max-w-md space-y-3 overflow-y-auto overflow-x-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-slate-900 sm:p-5"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
               <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
@@ -1889,8 +1986,33 @@ export default function SuperAdminPage({
                 />
               </div>
             </div>
+            {boutiqueEdition.shopId !== SHOP_ID_PRINCIPAL && (
+              <div className="min-w-0">
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Email Google du gérant
+                </label>
+                <input
+                  type="email"
+                  maxLength={160}
+                  disabled={emailGerantEditChargement}
+                  value={emailGerantEdit}
+                  onChange={(e) => setEmailGerantEdit(e.target.value)}
+                  placeholder={
+                    emailGerantEditChargement ? 'Chargement...' : 'gerant@gmail.com'
+                  }
+                  className={`${inputClass} disabled:opacity-60`}
+                />
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  {emailGerantEditHash &&
+                  emailGerantEdit.trim().toLowerCase() !== emailGerantEditInitial &&
+                  emailGerantEdit.trim()
+                    ? 'Remplacera l’ancien Gmail et déconnectera immédiatement les anciens appareils.'
+                    : 'Données isolées et synchronisées en temps réel sur tous les appareils du gérant.'}
+                </p>
+              </div>
+            )}
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Statut d&apos;abonnement
                 </label>
@@ -1905,7 +2027,7 @@ export default function SuperAdminPage({
                   <option value="expire">Expiré</option>
                 </select>
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Fin d&apos;abonnement
                 </label>
@@ -1913,7 +2035,7 @@ export default function SuperAdminPage({
                   type="date"
                   value={dateFinEdit}
                   onChange={(e) => setDateFinEdit(e.target.value)}
-                  className={inputClass}
+                  className={`${inputClass} block appearance-none`}
                 />
                 <div className="mt-1.5 flex items-center gap-1">
                   <input
