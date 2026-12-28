@@ -144,6 +144,7 @@ export default function App() {
   const [estSuperAdminGlobal, setEstSuperAdminGlobal] = useState(false);
   const [googleEnCours, setGoogleEnCours] = useState(false);
   const [googleErreur, setGoogleErreur] = useState('');
+  const [besoinConnexionGoogle, setBesoinConnexionGoogle] = useState(false);
   const [emailsAutorises, setEmailsAutorises] = useState<EmailAutorise[]>([]);
   const [enLigne, setEnLigne] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -893,6 +894,7 @@ export default function App() {
     setGoogleErreur('');
     try {
       await signInWithPopup(auth, googleProvider);
+      setBesoinConnexionGoogle(false);
     } catch (err) {
       const code = (err as { code?: string })?.code ?? '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
@@ -903,10 +905,11 @@ export default function App() {
         setGoogleErreur(msg);
         toast.erreur('Domaine non autorisé', msg);
       } else if (code === 'auth/popup-blocked') {
-        const msg = 'Fenêtre Google bloquée par le navigateur. Autorisez les pop-ups puis cliquez sur Connecter Google.';
+        const msg =
+          'Ouvrez ce lien dans Chrome ou Safari (hors WhatsApp), puis appuyez sur « Connecter Google ».';
         setGoogleErreur(msg);
         if (!options?.silencieuxSiBloque) {
-          toast.erreur('Pop-up bloquée', msg);
+          toast.erreur('Navigateur bloqué', msg);
         }
       } else {
         const msg = 'La connexion Google a échoué. Réessayez.';
@@ -914,6 +917,39 @@ export default function App() {
         if (!options?.silencieuxSiBloque) {
           toast.erreur('Connexion Google', msg);
         }
+      }
+    } finally {
+      setGoogleEnCours(false);
+    }
+  };
+
+  // Appelé directement depuis un clic bouton sur l'écran PIN (aucun await avant signInWithPopup,
+  // indispensable pour éviter le blocage des pop-ups sur iPhone / Android).
+  const gererConnexionGoogleDepuisLogin = async () => {
+    const cible = shopIdRef.current;
+    setGoogleEnCours(true);
+    setGoogleErreur('');
+    try {
+      const cred = await signInWithPopup(auth, googleProvider);
+      setBesoinConnexionGoogle(false);
+      definirVerrou(false, cible);
+      if (cred.user) {
+        void activerSyncRef.current?.(cred.user);
+      }
+    } catch (err) {
+      const code = (err as { code?: string })?.code ?? '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setGoogleErreur('');
+      } else if (code === 'auth/unauthorized-domain') {
+        setGoogleErreur(
+          `Ajoutez le domaine « ${window.location.hostname} » dans Firebase Auth (Authorized domains).`
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setGoogleErreur(
+          'Ouvrez ce lien directement dans Chrome ou Safari (pas dans le navigateur intégré de WhatsApp), puis appuyez sur « Connecter Google ».'
+        );
+      } else {
+        setGoogleErreur('La connexion Google a échoué. Réessayez.');
       }
     } finally {
       setGoogleEnCours(false);
@@ -940,12 +976,8 @@ export default function App() {
       setSession(locale);
       setPageActive(getPageDefautRole(locale.role));
 
-      if (auth.currentUser) {
-        if (!cloudActifRef.current) {
-          void activerSyncRef.current?.(auth.currentUser);
-        }
-      } else if (typeof navigator !== 'undefined' && navigator.onLine) {
-        void gererConnexionGoogle({ silencieuxSiBloque: true });
+      if (auth.currentUser && !cloudActifRef.current) {
+        void activerSyncRef.current?.(auth.currentUser);
       }
       return true;
     }
@@ -963,19 +995,20 @@ export default function App() {
       return false;
     }
 
+    const user = auth.currentUser;
+    if (!user) {
+      // Sur mobile, appeler signInWithPopup après un await (PBKDF2) déclenche un blocage popup.
+      // On affiche donc un bouton direct "Connecter Google" qui ouvre la fenêtre dès le tap.
+      setBesoinConnexionGoogle(true);
+      setGoogleErreur(
+        'Appuyez sur « Connecter Google » ci-dessous pour vérifier le code PIN et synchroniser cet appareil.'
+      );
+      return false;
+    }
+
     definirVerrou(true, cible);
     setGoogleErreur('');
     try {
-      let user = auth.currentUser;
-      if (!user) {
-        setGoogleErreur(
-          'Première connexion sur cet appareil : une vérification Google autorisée est requise une seule fois.'
-        );
-        const cred = await signInWithPopup(auth, googleProvider);
-        user = cred.user;
-      }
-      if (!user) return false;
-
       const acces = await verifierAccesBoutique(user, cible);
       if (acces.statut === 'suspendue') {
         setGoogleErreur(
@@ -1031,8 +1064,9 @@ export default function App() {
           `Ajoutez le domaine « ${window.location.hostname} » dans Firebase Auth (Authorized domains).`
         );
       } else if (code === 'auth/popup-blocked') {
+        setBesoinConnexionGoogle(true);
         setGoogleErreur(
-          'Fenêtre Google bloquée par le navigateur. Autorisez les pop-ups puis réessayez.'
+          'Ouvrez ce lien directement dans Chrome ou Safari, puis appuyez sur « Connecter Google ».'
         );
       }
       return false;
@@ -1575,9 +1609,19 @@ export default function App() {
       <ConnexionPage
         parametres={donnees.parametres}
         onConnexion={gererConnexion}
+        onConnexionGoogle={gererConnexionGoogleDepuisLogin}
+        googleEnCours={googleEnCours}
+        besoinConnexionGoogle={
+          besoinConnexionGoogle ||
+          (shopIdActif !== SHOP_ID_PRINCIPAL &&
+            !firebaseUser &&
+            !donnees.parametres.codeMaitreAdmin)
+        }
         googleErreur={googleErreur}
         infoPremiereConnexion={
-          shopIdActif !== SHOP_ID_PRINCIPAL && !donnees.parametres.codeMaitreAdmin
+          shopIdActif !== SHOP_ID_PRINCIPAL &&
+          !firebaseUser &&
+          !donnees.parametres.codeMaitreAdmin
         }
       />
     );

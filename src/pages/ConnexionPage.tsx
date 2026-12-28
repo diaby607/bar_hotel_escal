@@ -1,17 +1,28 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Delete, Loader2, Lock } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Copy, Delete, Loader2, Lock, LogIn } from 'lucide-react';
 import PWAInstallButton from '../components/PWAInstallButton';
 import { ParametresBoutique } from '../types';
 
 interface ConnexionPageProps {
   parametres: ParametresBoutique;
   onConnexion: (pin: string) => boolean | Promise<boolean>;
+  onConnexionGoogle?: () => void | Promise<void>;
+  googleEnCours?: boolean;
+  besoinConnexionGoogle?: boolean;
   googleErreur?: string;
   infoPremiereConnexion?: boolean;
 }
 
 const LONGUEUR_PIN = 4;
 const TOUCHES_CLAVIER = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
+
+function estNavigateurIntegre(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /WhatsApp|FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|TikTok|BytedanceWebview|; wv\)/i.test(
+    ua
+  );
+}
 
 /**
  * Illustration vectorielle 3D lumineuse du chariot bleu néon avec sac orange sur socle.
@@ -113,6 +124,9 @@ function ChariotNeon3D({ className = '' }: { className?: string }) {
 export default function ConnexionPage({
   parametres,
   onConnexion,
+  onConnexionGoogle,
+  googleEnCours = false,
+  besoinConnexionGoogle = false,
   googleErreur = '',
   infoPremiereConnexion = false,
 }: ConnexionPageProps) {
@@ -120,13 +134,51 @@ export default function ConnexionPage({
   const [erreur, setErreur] = useState('');
   const [enCours, setEnCours] = useState(false);
   const [secousse, setSecousse] = useState(false);
+  const [lienCopie, setLienCopie] = useState(false);
   const soumissionEnCoursRef = useRef(false);
   const timerResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerCopieRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dansNavigateurIntegre = useMemo(() => estNavigateurIntegre(), []);
 
   useEffect(() => {
     return () => {
       if (timerResetRef.current) clearTimeout(timerResetRef.current);
+      if (timerCopieRef.current) clearTimeout(timerCopieRef.current);
     };
+  }, []);
+
+  const copierLienBoutique = useCallback(async () => {
+    if (typeof window === 'undefined') return;
+    const url = window.location.href;
+    let reussi = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        reussi = true;
+      }
+    } catch {
+      reussi = false;
+    }
+    if (!reussi) {
+      try {
+        const input = document.createElement('textarea');
+        input.value = url;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        reussi = document.execCommand('copy');
+        document.body.removeChild(input);
+      } catch {
+        reussi = false;
+      }
+    }
+    if (reussi) {
+      setLienCopie(true);
+      if (timerCopieRef.current) clearTimeout(timerCopieRef.current);
+      timerCopieRef.current = setTimeout(() => setLienCopie(false), 2500);
+    }
   }, []);
 
   const verifierPin = useCallback(
@@ -405,11 +457,46 @@ export default function ConnexionPage({
             </div>
 
             <div className="space-y-2 pt-1">
+              {onConnexionGoogle && (besoinConnexionGoogle || Boolean(googleErreur)) && (
+                <button
+                  type="button"
+                  disabled={googleEnCours}
+                  onClick={() => void onConnexionGoogle()}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-cyan-200/70 bg-white px-4 text-sm font-bold text-[#0A3072] shadow-md transition-all hover:bg-blue-50 active:scale-[0.99] disabled:opacity-70"
+                >
+                  {googleEnCours ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <LogIn className="h-4 w-4" />
+                  )}
+                  <span>{googleEnCours ? 'Connexion...' : 'Connecter Google'}</span>
+                </button>
+              )}
+              {(dansNavigateurIntegre ||
+                googleErreur.toLowerCase().includes('chrome ou safari')) && (
+                <button
+                  type="button"
+                  onClick={() => void copierLienBoutique()}
+                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-cyan-300/50 bg-[#0F2C6B]/85 px-4 text-xs font-semibold text-cyan-100 transition-all hover:border-cyan-200 hover:bg-[#1B3E8C] active:scale-[0.99]"
+                >
+                  {lienCopie ? (
+                    <Check className="h-4 w-4 text-emerald-300" />
+                  ) : (
+                    <Copy className="h-4 w-4" />
+                  )}
+                  <span>
+                    {lienCopie
+                      ? 'Lien copié — collez-le dans Chrome ou Safari'
+                      : 'Copier le lien pour Chrome / Safari'}
+                  </span>
+                </button>
+              )}
               <PWAInstallButton variante="connexion" nomApp={nomBoutique} />
               {infoPremiereConnexion && (
                 <p className="text-center text-[11px] leading-snug text-blue-100/80">
-                  Première connexion sur ce nouvel appareil : une vérification Google autorisée est
-                  demandée une seule fois.
+                  {dansNavigateurIntegre
+                    ? 'Navigateur intégré détecté (ex. WhatsApp) : ouvrez ce lien dans Chrome ou Safari puis appuyez sur « Connecter Google ».'
+                    : 'Première ouverture sur ce téléphone : connectez une seule fois le compte Google autorisé de la boutique.'}
                 </p>
               )}
             </div>

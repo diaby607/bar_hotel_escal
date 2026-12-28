@@ -28,9 +28,12 @@ import {
 import ModalCaCompletBoutique from '../components/ModalCaCompletBoutique';
 import { useToast } from '../context/ToastContext';
 import {
+  UniteDureeAbonnement,
   construireMessageRappelAbonnement,
   evaluerStatutAbonnement,
+  libelleDureeAbonnement,
   prolongerDateAbonnement,
+  prolongerDateAbonnementParUnite,
 } from '../services/abonnement';
 import { validerPinBoutiqueAsync } from '../services/auth';
 import {
@@ -162,6 +165,21 @@ export default function SuperAdminPage({
 
   // Modal CA complet
   const [boutiqueCa, setBoutiqueCa] = useState<InfosBoutique | null>(null);
+
+  // Modal durée d'abonnement personnalisée
+  const [boutiqueAbonnement, setBoutiqueAbonnement] = useState<InfosBoutique | null>(null);
+  const [abMode, setAbMode] = useState<'duree' | 'date'>('duree');
+  const [abQuantite, setAbQuantite] = useState('1');
+  const [abUnite, setAbUnite] = useState<UniteDureeAbonnement>('mois');
+  const [abDateDirecte, setAbDateDirecte] = useState('');
+  const [abStatut, setAbStatut] = useState<StatutAbonnement>('actif');
+  const [abEnCours, setAbEnCours] = useState(false);
+
+  // Durée personnalisée dans les formulaires création / édition
+  const [dureeNewNb, setDureeNewNb] = useState('1');
+  const [dureeNewUnite, setDureeNewUnite] = useState<UniteDureeAbonnement>('mois');
+  const [dureeEditNb, setDureeEditNb] = useState('1');
+  const [dureeEditUnite, setDureeEditUnite] = useState<UniteDureeAbonnement>('mois');
 
   // Modal suppression
   const [boutiqueSuppression, setBoutiqueSuppression] = useState<InfosBoutique | null>(null);
@@ -441,32 +459,59 @@ export default function SuperAdminPage({
     }
   };
 
-  const prolongerAbonnementRapide = async (b: InfosBoutique, jours = 30) => {
-    setActionEnCoursId(b.shopId);
+  const ouvrirModalAbonnement = (b: InfosBoutique) => {
+    setBoutiqueAbonnement(b);
+    setAbMode('duree');
+    setAbQuantite('1');
+    setAbUnite('mois');
+    setAbDateDirecte(b.dateFinAbonnement ?? prolongerDateAbonnementParUnite(undefined, 1, 'mois'));
+    setAbStatut(b.statutAbonnement === 'essai' ? 'essai' : 'actif');
+  };
+
+  const soumettreAbonnementPersonnalise = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!boutiqueAbonnement) return;
+
+    const quantiteNum = Math.floor(Number(abQuantite));
+    if (abMode === 'duree' && (!Number.isFinite(quantiteNum) || quantiteNum < 1 || quantiteNum > 3650)) {
+      toast.erreur('Durée invalide', 'Entrez un nombre entre 1 et 3650.');
+      return;
+    }
+    if (abMode === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(abDateDirecte.trim())) {
+      toast.erreur('Date invalide', 'Choisissez une date de fin valide.');
+      return;
+    }
+
+    const nouvelleDate =
+      abMode === 'duree'
+        ? prolongerDateAbonnementParUnite(boutiqueAbonnement.dateFinAbonnement, quantiteNum, abUnite)
+        : abDateDirecte.trim();
+
+    setAbEnCours(true);
     try {
-      const nouvelleDate = prolongerDateAbonnement(b.dateFinAbonnement, jours);
-      await fsModifierBoutique(b.shopId, {
+      await fsModifierBoutique(boutiqueAbonnement.shopId, {
         dateFinAbonnement: nouvelleDate,
-        statutAbonnement: 'actif',
+        statutAbonnement: abStatut,
       });
-      journaliser(
-        b.shopId,
-        'abonnement_modifie',
-        `Prolongé de +${jours} j (nouvelle échéance : ${nouvelleDate})`
-      );
+      const detail =
+        abMode === 'duree'
+          ? `Prolongé de +${libelleDureeAbonnement(quantiteNum, abUnite)} (nouvelle échéance : ${nouvelleDate})`
+          : `Nouvelle échéance fixée au ${nouvelleDate} (statut : ${abStatut})`;
+      journaliser(boutiqueAbonnement.shopId, 'abonnement_modifie', detail);
       setBoutiques((prev) =>
         prev.map((item) =>
-          item.shopId === b.shopId
-            ? { ...item, dateFinAbonnement: nouvelleDate, statutAbonnement: 'actif' }
+          item.shopId === boutiqueAbonnement.shopId
+            ? { ...item, dateFinAbonnement: nouvelleDate, statutAbonnement: abStatut }
             : item
         )
       );
-      toast.succes('Abonnement prolongé', `${b.name} actif jusqu'au ${nouvelleDate}.`);
+      toast.succes('Abonnement mis à jour', `${boutiqueAbonnement.name} actif jusqu'au ${nouvelleDate}.`);
+      setBoutiqueAbonnement(null);
     } catch (err) {
-      console.error('Erreur prolongation abonnement:', err);
-      toast.erreur('Erreur', "Impossible de prolonger l'abonnement.");
+      console.error('Erreur mise à jour abonnement:', err);
+      toast.erreur('Erreur', "Impossible de mettre à jour l'abonnement.");
     } finally {
-      setActionEnCoursId(null);
+      setAbEnCours(false);
     }
   };
 
@@ -1054,12 +1099,12 @@ export default function SuperAdminPage({
                       <button
                         type="button"
                         disabled={occupe}
-                        onClick={() => void prolongerAbonnementRapide(b, 30)}
+                        onClick={() => ouvrirModalAbonnement(b)}
                         className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300"
-                        title="Prolonger l'abonnement de 30 jours"
+                        title="Définir ou prolonger l'abonnement de la durée voulue"
                       >
                         <CalendarPlus className="h-3.5 w-3.5" />
-                        +30 j
+                        Abonnement
                       </button>
                     )}
 
@@ -1266,9 +1311,9 @@ export default function SuperAdminPage({
 
                 {!boutiqueCreee.emailProprietaire && (
                   <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
-                    Pensez à ajouter l&apos;email Google du gérant via le bouton{' '}
-                    <strong>Accès</strong> pour qu&apos;il puisse synchroniser et vérifier son code
-                    PIN depuis son appareil.
+                    Pour éviter de connecter votre propre compte Google sur l&apos;ordinateur du
+                    client, ajoutez plutôt l&apos;email Gmail du gérant via le bouton{' '}
+                    <strong>Accès</strong>.
                   </p>
                 )}
 
@@ -1563,16 +1608,51 @@ export default function SuperAdminPage({
                       onChange={(e) => setDateFinNew(e.target.value)}
                       className={inputClass}
                     />
-                    <div className="mt-1 flex gap-1">
+                    <div className="mt-1.5 flex items-center gap-1">
+                      <input
+                        type="number"
+                        min={1}
+                        max={3650}
+                        value={dureeNewNb}
+                        onChange={(e) => setDureeNewNb(e.target.value)}
+                        aria-label="Durée d'abonnement"
+                        className="h-7 w-16 rounded border border-slate-200 bg-white px-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      />
+                      <select
+                        value={dureeNewUnite}
+                        onChange={(e) => setDureeNewUnite(e.target.value as UniteDureeAbonnement)}
+                        aria-label="Unité de durée"
+                        className="h-7 rounded border border-slate-200 bg-white px-1.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      >
+                        <option value="jours">jour(s)</option>
+                        <option value="mois">mois</option>
+                        <option value="ans">an(s)</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const n = Math.max(1, Math.floor(Number(dureeNewNb) || 1));
+                          setDateFinNew(prolongerDateAbonnementParUnite(undefined, n, dureeNewUnite));
+                        }}
+                        className="h-7 rounded bg-[#0A3072] px-2 text-[11px] font-semibold text-white hover:bg-blue-900"
+                      >
+                        Appliquer
+                      </button>
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-1">
                       {[
-                        { label: '+30 j', jours: 30 },
-                        { label: '+3 mois', jours: 90 },
-                        { label: '+1 an', jours: 365 },
+                        { label: '+7 j', q: 7, u: 'jours' as UniteDureeAbonnement },
+                        { label: '+1 mois', q: 1, u: 'mois' as UniteDureeAbonnement },
+                        { label: '+3 mois', q: 3, u: 'mois' as UniteDureeAbonnement },
+                        { label: '+6 mois', q: 6, u: 'mois' as UniteDureeAbonnement },
+                        { label: '+1 an', q: 1, u: 'ans' as UniteDureeAbonnement },
                       ].map((p) => (
                         <button
                           key={p.label}
                           type="button"
-                          onClick={() => setDateFinNew(prolongerDateAbonnement(undefined, p.jours))}
+                          onClick={() =>
+                            setDateFinNew(prolongerDateAbonnementParUnite(undefined, p.q, p.u))
+                          }
                           className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                         >
                           {p.label}
@@ -1726,16 +1806,51 @@ export default function SuperAdminPage({
                   onChange={(e) => setDateFinEdit(e.target.value)}
                   className={inputClass}
                 />
-                <div className="mt-1 flex gap-1">
+                <div className="mt-1.5 flex items-center gap-1">
+                  <input
+                    type="number"
+                    min={1}
+                    max={3650}
+                    value={dureeEditNb}
+                    onChange={(e) => setDureeEditNb(e.target.value)}
+                    aria-label="Durée à ajouter"
+                    className="h-7 w-16 rounded border border-slate-200 bg-white px-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  />
+                  <select
+                    value={dureeEditUnite}
+                    onChange={(e) => setDureeEditUnite(e.target.value as UniteDureeAbonnement)}
+                    aria-label="Unité de durée"
+                    className="h-7 rounded border border-slate-200 bg-white px-1.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  >
+                    <option value="jours">jour(s)</option>
+                    <option value="mois">mois</option>
+                    <option value="ans">an(s)</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const n = Math.max(1, Math.floor(Number(dureeEditNb) || 1));
+                      setDateFinEdit(prolongerDateAbonnementParUnite(dateFinEdit, n, dureeEditUnite));
+                    }}
+                    className="h-7 rounded bg-[#0A3072] px-2 text-[11px] font-semibold text-white hover:bg-blue-900"
+                  >
+                    Ajouter
+                  </button>
+                </div>
+                <div className="mt-1 flex flex-wrap gap-1">
                   {[
-                    { label: '+30 j', jours: 30 },
-                    { label: '+3 mois', jours: 90 },
-                    { label: '+1 an', jours: 365 },
+                    { label: '+7 j', q: 7, u: 'jours' as UniteDureeAbonnement },
+                    { label: '+1 mois', q: 1, u: 'mois' as UniteDureeAbonnement },
+                    { label: '+3 mois', q: 3, u: 'mois' as UniteDureeAbonnement },
+                    { label: '+6 mois', q: 6, u: 'mois' as UniteDureeAbonnement },
+                    { label: '+1 an', q: 1, u: 'ans' as UniteDureeAbonnement },
                   ].map((p) => (
                     <button
                       key={p.label}
                       type="button"
-                      onClick={() => setDateFinEdit(prolongerDateAbonnement(dateFinEdit, p.jours))}
+                      onClick={() =>
+                        setDateFinEdit(prolongerDateAbonnementParUnite(dateFinEdit, p.q, p.u))
+                      }
                       className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                     >
                       {p.label}
@@ -2008,6 +2123,179 @@ export default function SuperAdminPage({
           </div>
         </div>
       )}
+
+      {/* Modal durée d'abonnement personnalisée */}
+      {boutiqueAbonnement && (() => {
+        const qVal = Math.max(1, Math.min(3650, Math.floor(Number(abQuantite) || 1)));
+        const apercuDate =
+          abMode === 'duree'
+            ? prolongerDateAbonnementParUnite(boutiqueAbonnement.dateFinAbonnement, qVal, abUnite)
+            : abDateDirecte || '—';
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-sm">
+            <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-slate-900 sm:p-5">
+              <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                    Abonnement — {boutiqueAbonnement.name}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Échéance actuelle :{' '}
+                    <strong>{boutiqueAbonnement.dateFinAbonnement || 'Non définie'}</strong>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBoutiqueAbonnement(null)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  aria-label="Fermer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <form onSubmit={(e) => void soumettreAbonnementPersonnalise(e)} className="space-y-3">
+                <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setAbMode('duree')}
+                    className={`h-8 rounded-md text-xs font-semibold transition-colors ${
+                      abMode === 'duree'
+                        ? 'bg-white text-[#0A3072] shadow-sm dark:bg-slate-900 dark:text-blue-400'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    Ajouter une durée
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAbMode('date')}
+                    className={`h-8 rounded-md text-xs font-semibold transition-colors ${
+                      abMode === 'date'
+                        ? 'bg-white text-[#0A3072] shadow-sm dark:bg-slate-900 dark:text-blue-400'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    Choisir une date
+                  </button>
+                </div>
+
+                {abMode === 'duree' ? (
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-[1fr_130px] gap-2">
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Nombre
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={3650}
+                          required
+                          value={abQuantite}
+                          onChange={(e) => setAbQuantite(e.target.value)}
+                          placeholder="Ex: 2, 15, 6..."
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Unité
+                        </label>
+                        <select
+                          value={abUnite}
+                          onChange={(e) => setAbUnite(e.target.value as UniteDureeAbonnement)}
+                          className={inputClass}
+                        >
+                          <option value="jours">Jour(s)</option>
+                          <option value="mois">Mois</option>
+                          <option value="ans">An(s)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        { label: '7 jours', q: '7', u: 'jours' as UniteDureeAbonnement },
+                        { label: '15 jours', q: '15', u: 'jours' as UniteDureeAbonnement },
+                        { label: '1 mois', q: '1', u: 'mois' as UniteDureeAbonnement },
+                        { label: '3 mois', q: '3', u: 'mois' as UniteDureeAbonnement },
+                        { label: '6 mois', q: '6', u: 'mois' as UniteDureeAbonnement },
+                        { label: '1 an', q: '1', u: 'ans' as UniteDureeAbonnement },
+                      ].map((p) => (
+                        <button
+                          key={p.label}
+                          type="button"
+                          onClick={() => {
+                            setAbQuantite(p.q);
+                            setAbUnite(p.u);
+                          }}
+                          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Nouvelle date de fin
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={abDateDirecte}
+                      onChange={(e) => setAbDateDirecte(e.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Statut
+                  </label>
+                  <select
+                    value={abStatut}
+                    onChange={(e) => setAbStatut(e.target.value as StatutAbonnement)}
+                    className={inputClass}
+                  >
+                    <option value="actif">Actif</option>
+                    <option value="essai">Essai</option>
+                    <option value="en_retard">En retard</option>
+                    <option value="expire">Expiré</option>
+                  </select>
+                </div>
+
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200">
+                  Nouvelle échéance : <strong className="font-mono">{apercuDate}</strong>
+                  {abMode === 'duree' && (
+                    <span> (+{libelleDureeAbonnement(qVal, abUnite)})</span>
+                  )}
+                </div>
+
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setBoutiqueAbonnement(null)}
+                    className="h-9 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={abEnCours}
+                    className="h-9 rounded-lg bg-[#0A3072] px-4 text-xs font-semibold text-white hover:bg-blue-900 disabled:opacity-60"
+                  >
+                    {abEnCours ? 'Enregistrement...' : 'Appliquer'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Modal CA complet boutique */}
       <ModalCaCompletBoutique

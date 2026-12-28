@@ -20,6 +20,8 @@ export function dateLocaleISO(date: Date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+export type UniteDureeAbonnement = 'jours' | 'mois' | 'ans';
+
 /**
  * Ajoute un nombre de jours à une date YYYY-MM-DD (ou à aujourd'hui si absente/expirée).
  */
@@ -38,6 +40,54 @@ export function prolongerDateAbonnement(
   }
   base.setDate(base.getDate() + Math.max(1, Math.floor(jours)));
   return dateLocaleISO(base);
+}
+
+/**
+ * Ajoute une durée personnalisée (jours, mois ou ans calendaires) à une date YYYY-MM-DD
+ * (ou à aujourd'hui si la date est absente ou déjà expirée).
+ */
+export function prolongerDateAbonnementParUnite(
+  dateActuelle: string | undefined,
+  quantite: number,
+  unite: UniteDureeAbonnement,
+  aujourdHui: Date = new Date()
+): string {
+  const n = Math.max(1, Math.min(3650, Math.floor(Number.isFinite(quantite) ? quantite : 1)));
+  if (unite === 'jours') {
+    return prolongerDateAbonnement(dateActuelle, n, aujourdHui);
+  }
+  const baseStr = dateLocaleISO(aujourdHui);
+  let base = new Date(`${baseStr}T12:00:00`);
+  if (dateActuelle && REGEX_DATE_ISO.test(dateActuelle.trim())) {
+    const candidate = new Date(`${dateActuelle.trim()}T12:00:00`);
+    if (!Number.isNaN(candidate.getTime()) && candidate.getTime() > base.getTime()) {
+      base = candidate;
+    }
+  }
+  if (unite === 'mois') {
+    const jourInitial = base.getDate();
+    base.setDate(1);
+    base.setMonth(base.getMonth() + n);
+    const dernierJourDuMois = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+    base.setDate(Math.min(jourInitial, dernierJourDuMois));
+  } else {
+    const jourInitial = base.getDate();
+    base.setDate(1);
+    base.setFullYear(base.getFullYear() + n);
+    const dernierJourDuMois = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+    base.setDate(Math.min(jourInitial, dernierJourDuMois));
+  }
+  return dateLocaleISO(base);
+}
+
+/**
+ * Formate une durée d'abonnement lisible en français (ex: "45 jours", "2 mois", "1 an").
+ */
+export function libelleDureeAbonnement(quantite: number, unite: UniteDureeAbonnement): string {
+  const n = Math.max(1, Math.floor(Number.isFinite(quantite) ? quantite : 1));
+  if (unite === 'jours') return `${n} jour${n > 1 ? 's' : ''}`;
+  if (unite === 'mois') return `${n} mois`;
+  return `${n} an${n > 1 ? 's' : ''}`;
 }
 
 /**
