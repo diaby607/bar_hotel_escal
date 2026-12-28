@@ -23,12 +23,15 @@ function normaliserBase(parsed: Partial<BaseDonnees>, shopId = SHOP_ID_PRINCIPAL
     ...(parsed.parametres ?? {}),
   };
   const nomBoutique =
-    shopId === SHOP_ID_PRINCIPAL && paramsFusionnes.nomBoutique === 'FLASH-SHOP'
-      ? 'BAR ESCAL'
+    shopId === SHOP_ID_PRINCIPAL &&
+    (paramsFusionnes.nomBoutique === 'FLASH-SHOP' || paramsFusionnes.nomBoutique === 'BAR ESCAL')
+      ? 'GEST COM PRO'
       : paramsFusionnes.nomBoutique;
   const sousTitre =
-    shopId === SHOP_ID_PRINCIPAL && paramsFusionnes.sousTitre === 'Matériels Électroniques'
-      ? 'Boissons & Jus'
+    shopId === SHOP_ID_PRINCIPAL &&
+    (paramsFusionnes.sousTitre === 'Matériels Électroniques' ||
+      paramsFusionnes.sousTitre === 'Boissons & Jus')
+      ? 'Gestion Commerciale'
       : paramsFusionnes.sousTitre;
 
   return {

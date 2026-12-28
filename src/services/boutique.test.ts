@@ -75,9 +75,9 @@ test('construireLienBoutique génère une URL partageable sans redéploiement', 
   );
 });
 
-test('creerBaseInitialePourBoutique isole totalement les nouvelles boutiques de BAR ESCAL', () => {
+test('creerBaseInitialePourBoutique isole totalement les nouvelles boutiques de GEST COM PRO', () => {
   const principale = creerBaseInitialePourBoutique('principal');
-  assert.equal(principale.parametres.nomBoutique, 'BAR ESCAL');
+  assert.equal(principale.parametres.nomBoutique, 'GEST COM PRO');
   assert.ok(principale.produits.length > 0);
 
   const nouvelle = creerBaseInitialePourBoutique('client-alpha');

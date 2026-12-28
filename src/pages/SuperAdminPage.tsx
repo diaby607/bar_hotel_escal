@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  FileText,
   History,
   KeyRound,
   LogOut,
@@ -1020,6 +1021,14 @@ export default function SuperAdminPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/Documentation_GEST_COM_PRO.docx"
+            download="Documentation_GEST_COM_PRO.docx"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            Doc Word
+          </a>
           <button
             type="button"
             onClick={() => void chargerBoutiques()}

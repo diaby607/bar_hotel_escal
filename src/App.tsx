@@ -841,10 +841,10 @@ export default function App() {
   useEffect(() => {
     const nom =
       donnees.parametres.nomBoutique?.trim() ||
-      (shopIdActif === SHOP_ID_PRINCIPAL ? 'BAR ESCAL' : 'Ma Boutique');
+      (shopIdActif === SHOP_ID_PRINCIPAL ? 'GEST COM PRO' : 'Ma Boutique');
     const titre =
       shopIdActif === SHOP_ID_PRINCIPAL
-        ? `${nom} — Gestion Boissons & Jus`
+        ? `${nom} — Gestion Commerciale`
         : `${nom} — Point de vente`;
     document.title = titre;
     const metaAppleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');

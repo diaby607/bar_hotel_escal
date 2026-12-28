@@ -342,6 +342,12 @@ export default function ConnexionPage({
 
         {/* En-tête de marque */}
         <div className="mb-6 text-center">
+          <img
+            src={parametres.logoDataUrl || '/pwa-192x192.png'}
+            alt={`Logo ${nomBoutique}`}
+            referrerPolicy="no-referrer"
+            className="mx-auto mb-3 h-14 w-14 rounded-2xl border border-cyan-300/40 object-cover shadow-[0_8px_24px_rgba(37,99,235,0.45)] md:hidden"
+          />
           <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
             <span>{titreDebut}</span>
             {titreFin && <span className="text-[#FF951C]">{titreFin}</span>}
@@ -356,10 +362,15 @@ export default function ConnexionPage({
           </div>
         </div>
 
-        {/* Corps 2 colonnes (Chariot 3D à gauche sur tablette/desktop + Clavier PIN à droite) */}
+        {/* Corps 2 colonnes (Logo officiel à gauche sur tablette/desktop + Clavier PIN à droite) */}
         <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-[215px_1fr] md:gap-8">
           <div className="hidden items-center justify-center md:flex">
-            <ChariotNeon3D className="h-52 w-52 drop-shadow-[0_10px_25px_rgba(37,99,235,0.45)]" />
+            <img
+              src={parametres.logoDataUrl || '/pwa-512x512.png'}
+              alt={`Logo ${nomBoutique}`}
+              referrerPolicy="no-referrer"
+              className="h-44 w-44 rounded-3xl border border-cyan-300/45 object-cover shadow-[0_14px_34px_rgba(37,99,235,0.5)]"
+            />
           </div>
 
           <div className="mx-auto w-full max-w-[300px] space-y-4">

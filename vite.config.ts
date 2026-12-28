@@ -21,10 +21,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'BAR ESCAL — Boissons & Jus',
-          short_name: 'BAR ESCAL',
+          name: 'GEST COM PRO — Gestion Commerciale',
+          short_name: 'GEST COM PRO',
           description:
-            'Application de gestion de stock, boissons, jus et caisse pour BAR ESCAL.',
+            'Application de gestion commerciale, stocks, ventes, caisse et multi-boutiques GEST COM PRO.',
           theme_color: '#0A3072',
           background_color: '#061E4A',
           display: 'standalone',

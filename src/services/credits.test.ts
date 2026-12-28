@@ -10,8 +10,8 @@ import {
 import { ParametresBoutique, Vente } from '../types';
 
 const parametresBase: ParametresBoutique = {
-  nomBoutique: 'BAR ESCAL',
-  sousTitre: 'Boissons & Jus',
+  nomBoutique: 'GEST COM PRO',
+  sousTitre: 'Gestion Commerciale',
   telephone: '+223 76 12 34 56',
   adresse: 'Bamako - Mali',
   nomGerant: 'Admin',

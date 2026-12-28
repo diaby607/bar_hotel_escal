@@ -1,13 +1,13 @@
 import { BaseDonnees } from '../types';
 
 /**
- * Jeu de données initial chargé au premier lancement de BAR ESCAL.
- * Contient des catégories et produits de boissons et jus prêts à l'emploi.
+ * Jeu de données initial chargé au premier lancement de GEST COM PRO.
+ * Contient des catégories et produits prêts à l'emploi.
  */
 export const DONNEES_INITIALES: BaseDonnees = {
   parametres: {
-    nomBoutique: 'BAR ESCAL',
-    sousTitre: 'Boissons & Jus',
+    nomBoutique: 'GEST COM PRO',
+    sousTitre: 'Gestion Commerciale',
     telephone: '+223 76 12 34 56',
     adresse: 'Bamako - Mali',
     nomGerant: 'Admin',

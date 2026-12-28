@@ -25,13 +25,13 @@ export default function handler(req: RequeteMinimal, res: ReponseMinimal): void 
   const nomBrut = premierParam(req.query?.nom).slice(0, 60);
 
   const estPrincipal = !shopValide || shopValide === 'principal';
-  const nom = nomBrut || (estPrincipal ? 'BAR ESCAL' : shopValide);
+  const nom = nomBrut || (estPrincipal ? 'GEST COM PRO' : shopValide);
   const shortName = nom.length > 12 ? nom.slice(0, 12).trim() : nom;
   const startUrl = estPrincipal ? '/' : `/?boutique=${encodeURIComponent(shopValide)}`;
 
   const manifest = {
     id: startUrl,
-    name: estPrincipal ? `${nom} — Boissons & Jus` : `${nom} — Point de vente`,
+    name: estPrincipal ? `${nom} — Gestion Commerciale` : `${nom} — Point de vente`,
     short_name: shortName,
     description: estPrincipal
       ? 'Application de gestion de point de vente, stock, ventes et crédits.'

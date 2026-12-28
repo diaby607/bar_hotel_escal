@@ -472,7 +472,7 @@ function sanitizeParametresPublics(p: ParametresBoutique, shopId?: string) {
     shopId: cible,
     nomBoutique: nonEmptyTrunc(
       p.nomBoutique,
-      cible === SHOP_ID_PRINCIPAL ? 'BAR ESCAL' : 'Boutique',
+      cible === SHOP_ID_PRINCIPAL ? 'GEST COM PRO' : 'Boutique',
       120
     ),
     sousTitre: trunc(p.sousTitre, 160),
@@ -612,7 +612,7 @@ export async function initialiserBoutiqueCloud(
 
     const nomBoutique = nonEmptyTrunc(
       baseLocale.parametres.nomBoutique,
-      cible === SHOP_ID_PRINCIPAL ? 'BAR ESCAL' : 'Boutique',
+      cible === SHOP_ID_PRINCIPAL ? 'GEST COM PRO' : 'Boutique',
       120
     );
     if (!snap.exists()) {
@@ -661,7 +661,7 @@ export async function pousserBaseVersCloud(
   try {
     const nomBoutique = nonEmptyTrunc(
       base.parametres.nomBoutique,
-      cible === SHOP_ID_PRINCIPAL ? 'BAR ESCAL' : 'Boutique',
+      cible === SHOP_ID_PRINCIPAL ? 'GEST COM PRO' : 'Boutique',
       120
     );
     let shopExiste = false;
@@ -902,12 +902,14 @@ export function abonnerBoutiqueTempsReel(
         if (!snap.exists()) return;
         const data = snap.data() as Partial<ParametresBoutique>;
         const nomBoutique =
-          cible === SHOP_ID_PRINCIPAL && data.nomBoutique === 'FLASH-SHOP'
-            ? 'BAR ESCAL'
+          cible === SHOP_ID_PRINCIPAL &&
+          (data.nomBoutique === 'FLASH-SHOP' || data.nomBoutique === 'BAR ESCAL')
+            ? 'GEST COM PRO'
             : data.nomBoutique;
         const sousTitre =
-          cible === SHOP_ID_PRINCIPAL && data.sousTitre === 'Matériels Électroniques'
-            ? 'Boissons & Jus'
+          cible === SHOP_ID_PRINCIPAL &&
+          (data.sousTitre === 'Matériels Électroniques' || data.sousTitre === 'Boissons & Jus')
+            ? 'Gestion Commerciale'
             : data.sousTitre;
         const baseParams =
           cible === SHOP_ID_PRINCIPAL
