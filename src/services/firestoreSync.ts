@@ -725,7 +725,8 @@ function trierParDateDesc<T extends { date?: string; dateAjout?: string }>(items
 export function abonnerBoutiqueTempsReel(
   isShopAdmin: boolean,
   callbacks: CallbacksTempsReel,
-  shopIdOverride?: string
+  shopIdOverride?: string,
+  estSuperAdminGlobal = false
 ): () => void {
   const cible = activeShopId(shopIdOverride);
   const unsubs: Array<() => void> = [];
@@ -965,28 +966,30 @@ export function abonnerBoutiqueTempsReel(
       )
     );
 
-    const qEmails = query(subCol('authorizedEmails', cible), where('shopId', '==', cible), limit(100));
-    unsubs.push(
-      onSnapshot(
-        qEmails,
-        (snap) => {
-          const list = snap.docs.map((d) => {
-            const data = d.data() as Record<string, unknown>;
-            return {
-              id: d.id,
-              email: String(data.email ?? ''),
-              nom: String(data.nom ?? ''),
-              role: (data.role as RoleAssignable) ?? 'caissier',
-              addedBy: String(data.addedBy ?? ''),
-            } satisfies EmailAutorise;
-          });
-          callbacks.onEmailsAutorises(list);
-        },
-        (err) => {
-          console.warn('Lecture authorizedEmails ignorée:', err);
-        }
-      )
-    );
+    if (estSuperAdminGlobal) {
+      const qEmails = query(subCol('authorizedEmails', cible), where('shopId', '==', cible), limit(100));
+      unsubs.push(
+        onSnapshot(
+          qEmails,
+          (snap) => {
+            const list = snap.docs.map((d) => {
+              const data = d.data() as Record<string, unknown>;
+              return {
+                id: d.id,
+                email: String(data.email ?? ''),
+                nom: String(data.nom ?? ''),
+                role: (data.role as RoleAssignable) ?? 'caissier',
+                addedBy: String(data.addedBy ?? ''),
+              } satisfies EmailAutorise;
+            });
+            callbacks.onEmailsAutorises(list);
+          },
+          (err) => {
+            console.warn('Lecture authorizedEmails ignorée:', err);
+          }
+        )
+      );
+    }
   }
 
   return () => {

@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import ModalCaCompletBoutique from '../components/ModalCaCompletBoutique';
 import { useToast } from '../context/ToastContext';
+import { ADMIN_EMAIL } from '../firebase';
 import {
   UniteDureeAbonnement,
   construireMessageRappelAbonnement,
@@ -374,6 +375,12 @@ export default function SuperAdminPage({
       setErreurForm("L'adresse Google du gérant n'est pas valide.");
       return;
     }
+    if (emailOwnerNew.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+      setErreurForm(
+        'Saisissez l’adresse Gmail du gérant (pas la vôtre : votre compte Super Admin a déjà accès à toutes les boutiques).'
+      );
+      return;
+    }
 
     setCreationEnCours(true);
     try {
@@ -707,6 +714,13 @@ export default function SuperAdminPage({
     const emailPropre = emailAjout.trim().toLowerCase();
     if (!REGEX_EMAIL.test(emailPropre)) {
       toast.erreur('Email invalide', 'Saisissez une adresse Google valide.');
+      return;
+    }
+    if (emailPropre === ADMIN_EMAIL.toLowerCase()) {
+      toast.attention(
+        'Compte déjà administrateur',
+        'Saisissez l’adresse Gmail du gérant : votre compte Super Admin a déjà accès à toutes les boutiques.'
+      );
       return;
     }
     setEmailEnCours(true);
@@ -1302,9 +1316,15 @@ export default function SuperAdminPage({
                   </div>
 
                   {boutiqueCreee.emailProprietaire && (
-                    <div className="border-t border-slate-200 pt-2 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">
-                      Compte Google autorisé :{' '}
-                      <strong className="font-mono">{boutiqueCreee.emailProprietaire}</strong>
+                    <div className="space-y-1 border-t border-slate-200 pt-2 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">
+                      <div>
+                        Compte Google autorisé :{' '}
+                        <strong className="font-mono">{boutiqueCreee.emailProprietaire}</strong>
+                      </div>
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                        Données protégées et synchronisées en temps réel sur tous les appareils du
+                        gérant.
+                      </p>
                     </div>
                   )}
                 </div>
@@ -1537,7 +1557,7 @@ export default function SuperAdminPage({
 
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Email Google du gérant (optionnel)
+                    Email Google du gérant (recommandé)
                   </label>
                   <input
                     type="email"
@@ -1548,7 +1568,8 @@ export default function SuperAdminPage({
                     className={inputClass}
                   />
                   <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    Sera autorisé uniquement sur cette boutique (aucun accès aux autres).
+                    Mettez le Gmail du gérant (pas le vôtre) : données isolées, protégées et
+                    synchronisées en temps réel sur tous ses appareils.
                   </p>
                 </div>
 

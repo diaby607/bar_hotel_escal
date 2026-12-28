@@ -733,7 +733,8 @@ export default function App() {
             toast.erreur('Synchronisation cloud', message);
           },
           },
-          shopIdActif
+          shopIdActif,
+          acces.estSuperAdminGlobal
         );
         setAuthInitialise(true);
       } catch (err) {
