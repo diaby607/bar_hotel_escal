@@ -1497,6 +1497,39 @@ export async function fsSupprimerEmailAutorise(
   }
 }
 
+export async function fsRemplacerEmailAutorise(
+  ancienEmailHash: string,
+  nouvelEmail: string,
+  nom: string,
+  role: RoleAssignable,
+  addedByUid: string,
+  shopIdOverride?: string
+): Promise<{ emailChange: boolean; nouveauHash: string }> {
+  const cible = activeShopId(shopIdOverride);
+  const ancienHashPropre = safeId(ancienEmailHash);
+  const emailPropre = nouvelEmail.trim().toLowerCase();
+  const nomPropre = trunc(nom.trim() || emailPropre, 100);
+  const nouveauHash = await hashEmailId(emailPropre);
+
+  if (nouveauHash === ancienHashPropre) {
+    const path = `shops/${cible}/authorizedEmails/${ancienHashPropre}`;
+    try {
+      await updateDoc(doc(db, 'shops', cible, 'authorizedEmails', ancienHashPropre), {
+        nom: nomPropre,
+        role,
+      });
+      return { emailChange: false, nouveauHash };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  }
+
+  // Crée d'abord le nouvel accès avant de supprimer l'ancien afin d'éviter toute perte d'accès en cas de coupure réseau
+  await fsAjouterEmailAutorise(emailPropre, nomPropre, role, addedByUid, cible);
+  await fsSupprimerEmailAutorise(ancienHashPropre, cible);
+  return { emailChange: true, nouveauHash };
+}
+
 // -----------------------------------------------------------------------------
 // Live shop status listener (suspension & remote forced logout)
 // -----------------------------------------------------------------------------
