@@ -53,6 +53,15 @@ export function cleStockagePourBoutique(cleBase: string, shopId: string): string
   return `${cleBase}__${idPropre}`;
 }
 
+export function estModeSuperAdminUrl(search?: string): boolean {
+  if (!search) return false;
+  try {
+    return new URLSearchParams(search).get('mode') === 'super-admin';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Résout l'identifiant de boutique à partir d'une URL (?boutique=... ou ?shop=...)
  * ou d'un identifiant mémorisé localement.
@@ -64,6 +73,9 @@ export function resoudreShopId(
   if (search) {
     try {
       const params = new URLSearchParams(search);
+      if (params.get('mode') === 'super-admin') {
+        return { shopId: SHOP_ID_PRINCIPAL, depuisUrl: true };
+      }
       const param = params.get('boutique') ?? params.get('shop');
       if (estShopIdValide(param)) {
         return { shopId: param.trim(), depuisUrl: true };

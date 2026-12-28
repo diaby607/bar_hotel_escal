@@ -53,6 +53,19 @@ export default function handler(req: RequeteMinimal, res: ReponseMinimal): void 
         purpose: 'maskable',
       },
     ],
+    ...(estPrincipal
+      ? {
+          shortcuts: [
+            {
+              name: 'Espace Super Admin',
+              short_name: 'Super Admin',
+              description: 'Ouvrir directement la gestion multi-boutiques GEST COM PRO',
+              url: '/?mode=super-admin',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
+        }
+      : {}),
   };
 
   res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');

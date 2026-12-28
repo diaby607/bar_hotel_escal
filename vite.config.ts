@@ -50,6 +50,15 @@ export default defineConfig(() => {
               purpose: 'maskable',
             },
           ],
+          shortcuts: [
+            {
+              name: 'Espace Super Admin',
+              short_name: 'Super Admin',
+              description: 'Ouvrir directement la gestion multi-boutiques GEST COM PRO',
+              url: '/?mode=super-admin',
+              icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+            },
+          ],
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,

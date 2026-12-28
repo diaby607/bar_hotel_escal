@@ -7,6 +7,7 @@ import {
   construireMessageAccesBoutique,
   creerBaseInitialePourBoutique,
   creerBaseVideBoutique,
+  estModeSuperAdminUrl,
   estShopIdValide,
   genererPinInitial,
   genererSlugBoutique,
@@ -62,6 +63,13 @@ test('resoudreShopId privilégie le paramètre URL valide puis la mémoire local
     shopId: 'principal',
     depuisUrl: false,
   });
+  assert.deepEqual(resoudreShopId('?mode=super-admin', 'client-xyz'), {
+    shopId: 'principal',
+    depuisUrl: true,
+  });
+  assert.equal(estModeSuperAdminUrl('?mode=super-admin'), true);
+  assert.equal(estModeSuperAdminUrl('?boutique=client-xyz'), false);
+  assert.equal(estModeSuperAdminUrl(''), false);
 });
 
 test('construireLienBoutique génère une URL partageable sans redéploiement', () => {

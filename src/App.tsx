@@ -23,6 +23,7 @@ import {
   SHOP_ID_PRINCIPAL,
   cleStockagePourBoutique,
   construireLienBoutique,
+  estModeSuperAdminUrl,
 } from './services/boutique';
 import {
   authentifierParPinAsync,
@@ -135,6 +136,9 @@ export default function App() {
     const s = chargerSession(getShopIdActif());
     return s ? getPageDefautRole(s.role) : 'produits';
   });
+  const demandeSuperAdminRef = useRef(
+    typeof window !== 'undefined' && estModeSuperAdminUrl(window.location.search)
+  );
   const [menuMobileOuvert, setMenuMobileOuvert] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [authInitialise, setAuthInitialise] = useState(false);
@@ -564,19 +568,32 @@ export default function App() {
           nomUtilisateur: user.email?.split('@')[0] || acces.nom,
           role: acces.role,
         };
+        const doitOuvrirSuperAdmin =
+          acces.estSuperAdminGlobal &&
+          shopIdActif === SHOP_ID_PRINCIPAL &&
+          demandeSuperAdminRef.current;
+        if (doitOuvrirSuperAdmin) {
+          demandeSuperAdminRef.current = false;
+        }
         if (!sessionPrecedente) {
           sessionRef.current = nouvelleSession;
           setSession(nouvelleSession);
-          setPageActive(getPageDefautRole(nouvelleSession.role));
+          setPageActive(
+            doitOuvrirSuperAdmin ? 'super_admin' : getPageDefautRole(nouvelleSession.role)
+          );
         } else if (
           sessionPrecedente.id === user.uid &&
           (sessionPrecedente.role !== acces.role || sessionPrecedente.nom !== acces.nom)
         ) {
           sessionRef.current = nouvelleSession;
           setSession(nouvelleSession);
-          if (sessionPrecedente.role !== acces.role) {
+          if (doitOuvrirSuperAdmin) {
+            setPageActive('super_admin');
+          } else if (sessionPrecedente.role !== acces.role) {
             setPageActive(getPageDefautRole(nouvelleSession.role));
           }
+        } else if (doitOuvrirSuperAdmin) {
+          setPageActive('super_admin');
         }
 
         setCloudActif(true);
