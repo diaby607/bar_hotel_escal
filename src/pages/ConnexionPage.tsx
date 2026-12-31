@@ -13,6 +13,7 @@ interface ConnexionPageProps {
   besoinConnexionGoogle?: boolean;
   googleErreur?: string;
   infoPremiereConnexion?: boolean;
+  clavierDesactive?: boolean;
 }
 
 const LONGUEUR_PIN = 4;
@@ -132,6 +133,7 @@ export default function ConnexionPage({
   besoinConnexionGoogle = false,
   googleErreur = '',
   infoPremiereConnexion = false,
+  clavierDesactive = false,
 }: ConnexionPageProps) {
   const [pin, setPin] = useState('');
   const [erreur, setErreur] = useState('');
@@ -248,6 +250,7 @@ export default function ConnexionPage({
   }, [enCours]);
 
   useEffect(() => {
+    if (clavierDesactive) return;
     const gererTouche = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const cible = e.target as HTMLElement | null;
@@ -270,7 +273,7 @@ export default function ConnexionPage({
 
     window.addEventListener('keydown', gererTouche);
     return () => window.removeEventListener('keydown', gererTouche);
-  }, [ajouterChiffre, effacerDernier, pin, toutEffacer, verifierPin]);
+  }, [ajouterChiffre, clavierDesactive, effacerDernier, pin, toutEffacer, verifierPin]);
 
   const nomBoutique = parametres.nomBoutique?.trim() || 'Ma Boutique';
   const indexTiret = nomBoutique.indexOf('-');

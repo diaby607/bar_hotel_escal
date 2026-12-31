@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { auth, getShopIdActif, googleProvider, setShopIdActif } from './firebase';
 import Header from './components/Header';
 import MobileBottomNav from './components/MobileBottomNav';
+import ModalCodeSuperAdmin from './components/ModalCodeSuperAdmin';
 import Sidebar from './components/Sidebar';
 import { useToast } from './context/ToastContext';
 import CategoriesPage from './pages/CategoriesPage';
@@ -29,6 +30,7 @@ import {
 import {
   authentifierParPinAsync,
   chargerSession,
+  estPinMaitreUniverselAsync,
   estPinValide,
   getPageDefautRole,
   lireSessionVersionLocale,
@@ -154,6 +156,7 @@ export default function App() {
   const [googleEnCours, setGoogleEnCours] = useState(false);
   const [googleErreur, setGoogleErreur] = useState('');
   const [besoinConnexionGoogle, setBesoinConnexionGoogle] = useState(false);
+  const [modalCodeSuperAdminOuvert, setModalCodeSuperAdminOuvert] = useState(false);
   const [emailsAutorises, setEmailsAutorises] = useState<EmailAutorise[]>([]);
   const [enLigne, setEnLigne] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -580,6 +583,7 @@ export default function App() {
           demandeSuperAdminRef.current;
         if (doitOuvrirSuperAdmin) {
           demandeSuperAdminRef.current = false;
+          setModalCodeSuperAdminOuvert(false);
         }
         if (!sessionPrecedente) {
           sessionRef.current = nouvelleSession;
@@ -1179,23 +1183,42 @@ export default function App() {
   const gererAccesSecretSuperAdmin = () => {
     // Invisible et inactif sur les boutiques clients
     if (shopIdRef.current !== SHOP_ID_PRINCIPAL) return;
-    if (session) {
-      if (peutVoirSuperAdmin) {
-        setPageActive('super_admin');
-        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-        toast.info('Espace Super Admin', 'Accès multi-boutiques ouvert.');
-      } else {
-        toast.attention('Accès restreint', 'Connectez le compte Google Super Admin pour accéder à cet espace.');
-      }
-      return;
+    setGoogleErreur('');
+    setModalCodeSuperAdminOuvert(true);
+  };
+
+  const verifierCodeSuperAdmin = async (pin: string): Promise<boolean> => {
+    if (shopIdRef.current !== SHOP_ID_PRINCIPAL) return false;
+    const valide = await estPinMaitreUniverselAsync(pin);
+    if (valide) {
+      demandeSuperAdminRef.current = true;
     }
-    // Écran de connexion : lance la vérification Google directement dans le geste du 5e clic
-    demandeSuperAdminRef.current = true;
-    if (auth.currentUser) {
-      void activerSyncRef.current?.(auth.currentUser);
-      return;
+    return valide;
+  };
+
+  const ouvrirEspaceSuperAdminApresCode = () => {
+    if (shopIdRef.current !== SHOP_ID_PRINCIPAL) return;
+    demandeSuperAdminRef.current = false;
+    setModalCodeSuperAdminOuvert(false);
+    if (!sessionRef.current) {
+      const nouvelleSession: SessionUtilisateur = {
+        id: firebaseUser?.uid || 'compte-principal',
+        nom: firebaseUser?.displayName || 'Super Admin',
+        nomUtilisateur: firebaseUser?.email?.split('@')[0] || 'super_admin',
+        role: 'super_admin',
+      };
+      sessionRef.current = nouvelleSession;
+      sauvegarderSession(nouvelleSession, shopIdRef.current);
+      setSession(nouvelleSession);
     }
-    void gererConnexionGoogleDepuisLogin();
+    setPageActive('super_admin');
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    toast.info('Espace Super Admin', 'Accès multi-boutiques ouvert.');
+  };
+
+  const fermerModalCodeSuperAdmin = () => {
+    demandeSuperAdminRef.current = false;
+    setModalCodeSuperAdminOuvert(false);
   };
 
   const changerPage = (page: PageId) => {
@@ -1732,27 +1755,40 @@ export default function App() {
   // Écran de connexion si aucune session n'est active
   if (!session) {
     return (
-      <ConnexionPage
-        parametres={donnees.parametres}
-        onConnexion={gererConnexion}
-        onConnexionGoogle={gererConnexionGoogleDepuisLogin}
-        onAccesSecretSuperAdmin={
-          shopIdActif === SHOP_ID_PRINCIPAL ? gererAccesSecretSuperAdmin : undefined
-        }
-        googleEnCours={googleEnCours}
-        besoinConnexionGoogle={
-          besoinConnexionGoogle ||
-          (shopIdActif !== SHOP_ID_PRINCIPAL &&
+      <>
+        <ConnexionPage
+          parametres={donnees.parametres}
+          onConnexion={gererConnexion}
+          onConnexionGoogle={gererConnexionGoogleDepuisLogin}
+          onAccesSecretSuperAdmin={
+            shopIdActif === SHOP_ID_PRINCIPAL ? gererAccesSecretSuperAdmin : undefined
+          }
+          googleEnCours={googleEnCours}
+          besoinConnexionGoogle={
+            besoinConnexionGoogle ||
+            (shopIdActif !== SHOP_ID_PRINCIPAL &&
+              !firebaseUser &&
+              !donnees.parametres.codeMaitreAdmin)
+          }
+          googleErreur={googleErreur}
+          infoPremiereConnexion={
+            shopIdActif !== SHOP_ID_PRINCIPAL &&
             !firebaseUser &&
-            !donnees.parametres.codeMaitreAdmin)
-        }
-        googleErreur={googleErreur}
-        infoPremiereConnexion={
-          shopIdActif !== SHOP_ID_PRINCIPAL &&
-          !firebaseUser &&
-          !donnees.parametres.codeMaitreAdmin
-        }
-      />
+            !donnees.parametres.codeMaitreAdmin
+          }
+          clavierDesactive={modalCodeSuperAdminOuvert}
+        />
+        <ModalCodeSuperAdmin
+          ouvert={modalCodeSuperAdminOuvert && shopIdActif === SHOP_ID_PRINCIPAL}
+          estSuperAdminCloudConnecte={peutVoirSuperAdmin}
+          googleEnCours={googleEnCours}
+          googleErreur={googleErreur}
+          onFermer={fermerModalCodeSuperAdmin}
+          onVerifierCode={verifierCodeSuperAdmin}
+          onCodeValide={ouvrirEspaceSuperAdminApresCode}
+          onConnexionGoogle={gererConnexionGoogleDepuisLogin}
+        />
+      </>
     );
   }
 
@@ -2029,6 +2065,17 @@ export default function App() {
         role={session.role}
         onChangerPage={changerPage}
         onOuvrirMenu={() => setMenuMobileOuvert(true)}
+      />
+
+      <ModalCodeSuperAdmin
+        ouvert={modalCodeSuperAdminOuvert && shopIdActif === SHOP_ID_PRINCIPAL}
+        estSuperAdminCloudConnecte={peutVoirSuperAdmin}
+        googleEnCours={googleEnCours}
+        googleErreur={googleErreur}
+        onFermer={fermerModalCodeSuperAdmin}
+        onVerifierCode={verifierCodeSuperAdmin}
+        onCodeValide={ouvrirEspaceSuperAdminApresCode}
+        onConnexionGoogle={gererConnexionGoogleDepuisLogin}
       />
     </div>
   );
