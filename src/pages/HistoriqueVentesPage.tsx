@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -13,11 +14,13 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import EchangeVenteModal from '../components/EchangeVenteModal';
 import FactureImprimable, { FormatImpression } from '../components/FactureImprimable';
 import ModalSuppressionCA from '../components/ModalSuppressionCA';
 import ScannerCodeModal from '../components/ScannerCodeModal';
 import { useScannerDouchette } from '../hooks/useScannerDouchette';
 import { jouerBipScan } from '../services/audioScan';
+import { ResultatEchange } from '../services/echanges';
 import {
   imprimerOuTelechargerFacture,
   telechargerPdfFacture,
@@ -26,8 +29,10 @@ import { chargerPreferencesScan } from '../services/preferencesScan';
 import { trouverVenteParCodeScanne } from '../services/qrCode';
 import {
   DesignFactureA4,
+  EvenementVente,
   ModePaiement,
   ParametresBoutique,
+  Produit,
   RoleUtilisateur,
   Vente,
 } from '../types';
@@ -35,10 +40,14 @@ import { formatDateHeure, formatPrix } from '../utils/format';
 
 interface HistoriqueVentesPageProps {
   ventes: Vente[];
+  produits?: Produit[];
+  evenements?: EvenementVente[];
   parametres: ParametresBoutique;
   role: RoleUtilisateur;
+  vendeurNom?: string;
   onSupprimerVente: (id: string) => void;
   onSupprimerChiffreAffaires: () => void;
+  onEffectuerEchange?: (resultat: ResultatEchange) => void;
 }
 
 function cleDateLocale(iso: string): string {
@@ -52,14 +61,19 @@ function cleDateLocale(iso: string): string {
 
 export default function HistoriqueVentesPage({
   ventes,
+  produits = [],
+  evenements = [],
   parametres,
   role,
+  vendeurNom,
   onSupprimerVente,
   onSupprimerChiffreAffaires,
+  onEffectuerEchange,
 }: HistoriqueVentesPageProps) {
   const [recherche, setRecherche] = useState('');
   const [filtreType, setFiltreType] = useState<'tous' | 'comptant' | 'credit'>('tous');
   const [filtreMode, setFiltreMode] = useState<'tous' | ModePaiement>('tous');
+  const [filtreEvenement, setFiltreEvenement] = useState<string>('tous');
   const [dateDebut, setDateDebut] = useState('');
   const [dateFin, setDateFin] = useState('');
   const [pageActuelle, setPageActuelle] = useState(1);
@@ -75,6 +89,8 @@ export default function HistoriqueVentesPage({
   const [cibleSuppression, setCibleSuppression] = useState<'tout' | Vente | null>(null);
   const [infoImpression, setInfoImpression] = useState('');
   const [scannerRecuOuvert, setScannerRecuOuvert] = useState(false);
+  const [modeScanRecu, setModeScanRecu] = useState<'voir' | 'echanger'>('voir');
+  const [venteAEchanger, setVenteAEchanger] = useState<Vente | null>(null);
   const [erreurScanRecu, setErreurScanRecu] = useState('');
   const timerErreurScanRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timerInfoImpressionRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -114,7 +130,7 @@ export default function HistoriqueVentesPage({
     afficherInfoImpression(`Facture ${vente.numeroFacture} téléchargée en PDF.`);
   };
 
-  const ouvrirVenteParScan = (codeBrut: string) => {
+  const ouvrirVenteParScan = (codeBrut: string, mode: 'voir' | 'echanger' = 'voir') => {
     const trouvee = trouverVenteParCodeScanne(ventes, codeBrut);
     if (!trouvee) {
       setErreurScanRecu(`Aucune facture trouvée pour le code "${codeBrut.trim()}".`);
@@ -124,14 +140,18 @@ export default function HistoriqueVentesPage({
     }
     if (timerErreurScanRef.current) clearTimeout(timerErreurScanRef.current);
     setErreurScanRecu('');
-    setVenteSelectionnee(trouvee);
+    if (mode === 'echanger' && onEffectuerEchange) {
+      setVenteAEchanger(trouvee);
+    } else {
+      setVenteSelectionnee(trouvee);
+    }
     return trouvee;
   };
 
   useScannerDouchette({
-    actif: !scannerRecuOuvert && !venteSelectionnee && cibleSuppression === null,
+    actif: !scannerRecuOuvert && !venteSelectionnee && !venteAEchanger && cibleSuppression === null,
     onScan: (code) => {
-      const trouvee = ouvrirVenteParScan(code);
+      const trouvee = ouvrirVenteParScan(code, 'voir');
       if (chargerPreferencesScan().sonActif) {
         jouerBipScan(trouvee ? 'succes' : 'erreur');
       }
@@ -140,12 +160,32 @@ export default function HistoriqueVentesPage({
 
   const peutSupprimerCA = role === 'super_admin' || role === 'admin';
 
+  const optionsEvenements = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const v of ventes) {
+      if (v.evenementId && v.evenementNom) {
+        map.set(v.evenementId, v.evenementNom);
+      }
+    }
+    return Array.from(map.entries()).map(([id, nom]) => ({ id, nom }));
+  }, [ventes]);
+
   const ventesFiltrees = useMemo(() => {
     const terme = recherche.trim().toLowerCase();
     return ventes.filter((v) => {
       if (filtreType === 'comptant' && v.estCredit) return false;
       if (filtreType === 'credit' && !v.estCredit) return false;
       if (filtreMode !== 'tous' && v.modePaiement !== filtreMode) return false;
+      if (filtreEvenement === 'normales' && v.evenementId) return false;
+      if (filtreEvenement === 'echanges' && !(v.echanges && v.echanges.length > 0)) return false;
+      if (
+        filtreEvenement !== 'tous' &&
+        filtreEvenement !== 'normales' &&
+        filtreEvenement !== 'echanges' &&
+        v.evenementId !== filtreEvenement
+      ) {
+        return false;
+      }
 
       const cleDate = cleDateLocale(v.date);
       if (dateDebut && cleDate < dateDebut) return false;
@@ -154,12 +194,13 @@ export default function HistoriqueVentesPage({
       if (!terme) return true;
       return (
         v.numeroFacture.toLowerCase().includes(terme) ||
-        v.clientNom.toLowerCase().includes(terme) ||
+        (v.clientNom ?? '').toLowerCase().includes(terme) ||
         (v.clientTelephone ?? '').toLowerCase().includes(terme) ||
-        (v.vendeur ?? '').toLowerCase().includes(terme)
+        (v.vendeur ?? '').toLowerCase().includes(terme) ||
+        (v.evenementNom ?? '').toLowerCase().includes(terme)
       );
     });
-  }, [ventes, recherche, filtreType, filtreMode, dateDebut, dateFin]);
+  }, [ventes, recherche, filtreType, filtreMode, filtreEvenement, dateDebut, dateFin]);
 
   const totalPages = Math.max(1, Math.ceil(ventesFiltrees.length / parPage));
   const pageSecurisee = Math.min(pageActuelle, totalPages);
@@ -170,6 +211,7 @@ export default function HistoriqueVentesPage({
     recherche.trim() !== '' ||
     filtreType !== 'tous' ||
     filtreMode !== 'tous' ||
+    filtreEvenement !== 'tous' ||
     dateDebut !== '' ||
     dateFin !== '';
 
@@ -177,6 +219,7 @@ export default function HistoriqueVentesPage({
     setRecherche('');
     setFiltreType('tous');
     setFiltreMode('tous');
+    setFiltreEvenement('tous');
     setDateDebut('');
     setDateFin('');
     setPageActuelle(1);
@@ -219,6 +262,11 @@ export default function HistoriqueVentesPage({
         : `Règlement : Crédit soldé (${formatPrix(paye, devise)})`
       : `Paiement : ${vente.modePaiement} (Payée)`;
 
+    const blocEchange =
+      vente.echanges && vente.echanges.length > 0
+        ? [`Échange(s) effectué(s) : ${vente.echanges.length}`]
+        : [];
+
     const message = [
       `*REÇU - ${parametres.nomBoutique}*`,
       `Facture N° : ${vente.numeroFacture}`,
@@ -229,6 +277,7 @@ export default function HistoriqueVentesPage({
       lignesArticles,
       '',
       ...blocRemise,
+      ...blocEchange,
       `*TOTAL : ${formatPrix(vente.total, devise)}*`,
       blocPaiement,
       '',
@@ -262,6 +311,7 @@ export default function HistoriqueVentesPage({
               type="button"
               onClick={() => {
                 setErreurScanRecu('');
+                setModeScanRecu('voir');
                 setScannerRecuOuvert(true);
               }}
               title="Scanner le QR code d'un reçu pour l'ouvrir"
@@ -342,6 +392,47 @@ export default function HistoriqueVentesPage({
             </div>
           </div>
         </div>
+        {(optionsEvenements.length > 0 || onEffectuerEchange) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Filtre :
+              </label>
+              <select
+                value={filtreEvenement}
+                onChange={(e) => {
+                  setFiltreEvenement(e.target.value);
+                  setPageActuelle(1);
+                }}
+                aria-label="Filtrer par vente privée, fête ou échange"
+                className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <option value="tous">Toutes les ventes</option>
+                <option value="normales">Ventes normales uniquement</option>
+                <option value="echanges">Ventes avec échange</option>
+                {optionsEvenements.map((ev) => (
+                  <option key={ev.id} value={ev.id}>
+                    {ev.nom}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {onEffectuerEchange && (
+              <button
+                type="button"
+                onClick={() => {
+                  setErreurScanRecu('');
+                  setModeScanRecu('echanger');
+                  setScannerRecuOuvert(true);
+                }}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-orange-500 px-3 text-xs font-semibold text-white shadow-sm hover:bg-orange-600"
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+                Échanger par reçu (QR)
+              </button>
+            )}
+          </div>
+        )}
         {erreurScanRecu && (
           <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
             <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -410,6 +501,16 @@ export default function HistoriqueVentesPage({
                             Remise -{formatPrix(v.remise ?? 0, parametres.devise)}
                           </span>
                         )}
+                        {v.evenementNom && (
+                          <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-800 dark:bg-orange-950/60 dark:text-orange-300">
+                            {v.evenementNom}
+                          </span>
+                        )}
+                        {v.echanges && v.echanges.length > 0 && (
+                          <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800 dark:bg-violet-950/60 dark:text-violet-300">
+                            Échangé ({v.echanges.length})
+                          </span>
+                        )}
                       </div>
                       <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">{v.clientNom}</div>
                       <div className="text-xs text-slate-500 dark:text-slate-400">
@@ -432,7 +533,7 @@ export default function HistoriqueVentesPage({
                       )}
                     </div>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <a
                       href={getLienWhatsAppRecu(v)}
                       target="_blank"
@@ -443,13 +544,23 @@ export default function HistoriqueVentesPage({
                       <MessageCircle className="h-4 w-4" />
                       WhatsApp
                     </a>
+                    {onEffectuerEchange && (
+                      <button
+                        type="button"
+                        onClick={() => setVenteAEchanger(v)}
+                        className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-orange-500 px-3 text-xs font-semibold text-white hover:bg-orange-600"
+                      >
+                        <ArrowLeftRight className="h-4 w-4" />
+                        Échanger
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setVenteSelectionnee(v)}
                       className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 text-xs font-semibold text-white hover:bg-blue-700"
                     >
                       <Eye className="h-4 w-4" />
-                      Voir / Imprimer
+                      Voir
                     </button>
                     {peutSupprimerCA && (
                       <button
@@ -507,6 +618,16 @@ export default function HistoriqueVentesPage({
                             {reste > 0 ? 'Crédit' : 'Crédit soldé'}
                           </span>
                         )}
+                        {v.evenementNom && (
+                          <span className="mt-0.5 inline-block rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-800 dark:bg-orange-950/60 dark:text-orange-300">
+                            {v.evenementNom}
+                          </span>
+                        )}
+                        {v.echanges && v.echanges.length > 0 && (
+                          <span className="mt-0.5 inline-block rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-800 dark:bg-violet-950/60 dark:text-violet-300">
+                            Échangé ({v.echanges.length})
+                          </span>
+                        )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
                         {formatDateHeure(v.date)}
@@ -551,6 +672,17 @@ export default function HistoriqueVentesPage({
                             <MessageCircle className="h-3.5 w-3.5" />
                             WhatsApp
                           </a>
+                          {onEffectuerEchange && (
+                            <button
+                              type="button"
+                              onClick={() => setVenteAEchanger(v)}
+                              className="inline-flex h-8 items-center gap-1 rounded-md bg-orange-500 px-2.5 text-xs font-semibold text-white hover:bg-orange-600"
+                              title={`Échanger des articles du reçu ${v.numeroFacture}`}
+                            >
+                              <ArrowLeftRight className="h-3.5 w-3.5" />
+                              Échanger
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => setVenteSelectionnee(v)}
@@ -673,6 +805,20 @@ export default function HistoriqueVentesPage({
             )}
 
             <div className="no-print mt-5 flex flex-wrap justify-end gap-2">
+              {onEffectuerEchange && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const cible = venteSelectionnee;
+                    setVenteSelectionnee(null);
+                    setVenteAEchanger(cible);
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-orange-500 px-3.5 text-xs font-semibold text-white hover:bg-orange-600 sm:text-sm"
+                >
+                  <ArrowLeftRight className="h-4 w-4" />
+                  Échanger un produit
+                </button>
+              )}
               <a
                 href={getLienWhatsAppRecu(venteSelectionnee)}
                 target="_blank"
@@ -736,10 +882,18 @@ export default function HistoriqueVentesPage({
 
       <ScannerCodeModal
         ouvert={scannerRecuOuvert}
-        titre="Scanner un reçu / facture"
-        sousTitre="Scannez le QR code imprimé sur le ticket pour ouvrir la facture"
+        titre={
+          modeScanRecu === 'echanger'
+            ? 'Scanner un reçu pour échange'
+            : 'Scanner un reçu / facture'
+        }
+        sousTitre={
+          modeScanRecu === 'echanger'
+            ? "Scannez le QR code du reçu du client pour démarrer l'échange automatiquement"
+            : 'Scannez le QR code imprimé sur le ticket pour ouvrir la facture'
+        }
         onCodeDetecte={(code) => {
-          const trouvee = ouvrirVenteParScan(code);
+          const trouvee = ouvrirVenteParScan(code, modeScanRecu);
           if (!trouvee) {
             return {
               statut: 'erreur',
@@ -755,6 +909,22 @@ export default function HistoriqueVentesPage({
         }}
         onFermer={() => setScannerRecuOuvert(false)}
       />
+
+      {venteAEchanger && onEffectuerEchange && (
+        <EchangeVenteModal
+          vente={venteAEchanger}
+          produits={produits}
+          evenements={evenements}
+          devise={parametres.devise}
+          vendeurNom={vendeurNom}
+          onFermer={() => setVenteAEchanger(null)}
+          onValiderEchange={(resultat) => {
+            onEffectuerEchange(resultat);
+            setVenteAEchanger(null);
+            setVenteSelectionnee(resultat.venteMiseAJour);
+          }}
+        />
+      )}
     </div>
   );
 }

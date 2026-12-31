@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, Download, Printer, Trash2 } from 'lucide-react';
+import { Calendar, Download, PartyPopper, Printer, Trash2 } from 'lucide-react';
 import ModalSuppressionCA from '../components/ModalSuppressionCA';
 import {
   DonneesRapportPeriode,
@@ -57,6 +57,7 @@ export default function RapportsPage({
   }, []);
 
   const peutSupprimerCA = role === 'super_admin' || role === 'admin';
+  const evenements = donnees.evenements ?? [];
 
   // Années disponibles à partir des ventes, dépenses et année courante
   const anneesDisponibles = useMemo(() => {
@@ -537,6 +538,76 @@ export default function RapportsPage({
           </div>
         </section>
       </div>
+
+      {/* Bilan des ventes privées & événements de la période */}
+      {(() => {
+        const resumeEvenements = new Map<
+          string,
+          { id: string; nom: string; nbVentes: number; articles: number; ca: number }
+        >();
+        for (const v of ventesPeriode) {
+          if (!v.evenementId) continue;
+          const nom =
+            v.evenementNom ||
+            evenements.find((e) => e.id === v.evenementId)?.nom ||
+            'Vente spéciale';
+          const existant = resumeEvenements.get(v.evenementId) ?? {
+            id: v.evenementId,
+            nom,
+            nbVentes: 0,
+            articles: 0,
+            ca: 0,
+          };
+          existant.nbVentes += 1;
+          existant.articles += v.lignes.reduce((s, l) => s + l.quantite, 0);
+          existant.ca += v.total;
+          resumeEvenements.set(v.evenementId, existant);
+        }
+        const liste = Array.from(resumeEvenements.values()).sort((a, b) => b.ca - a.ca);
+        if (liste.length === 0) return null;
+        const totalCaEvenements = liste.reduce((s, e) => s + e.ca, 0);
+        const caTotalPeriode = ventesPeriode.reduce((s, v) => s + v.total, 0);
+        return (
+          <section className="rounded-xl border border-orange-200 bg-white p-3.5 dark:border-orange-900/50 dark:bg-slate-900">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-slate-100">
+                <PartyPopper className="h-4 w-4 text-orange-500" />
+                Ventes privées &amp; événements ({liste.length})
+              </h2>
+              <span className="font-mono text-xs font-bold text-orange-600 tabular-nums dark:text-orange-400">
+                Total : {formatPrix(totalCaEvenements, parametres.devise)}
+              </span>
+            </div>
+            <div className="space-y-2.5">
+              {liste.map((ev) => {
+                const part =
+                  caTotalPeriode > 0 ? Math.round((ev.ca / caTotalPeriode) * 100) : 0;
+                return (
+                  <div key={ev.id} className="space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {ev.nom}{' '}
+                        <span className="font-normal text-slate-500 dark:text-slate-400">
+                          ({ev.nbVentes} vente{ev.nbVentes > 1 ? 's' : ''} · {ev.articles} art.)
+                        </span>
+                      </span>
+                      <span className="font-mono font-bold text-slate-900 tabular-nums dark:text-slate-100">
+                        {formatPrix(ev.ca, parametres.devise)} ({part}%)
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-orange-100 dark:bg-orange-950/50">
+                      <div
+                        className="h-full rounded-full bg-orange-500"
+                        style={{ width: `${Math.min(100, Math.max(2, part))}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Détail des ventes et dépenses de la période sélectionnée */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">

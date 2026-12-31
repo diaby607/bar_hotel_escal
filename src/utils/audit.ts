@@ -2,6 +2,7 @@ import { ActionAudit } from '../types';
 
 export const LIBELLES_ACTION_AUDIT: Record<ActionAudit, string> = {
   vente_annulee: 'Vente annulée',
+  vente_echangee: 'Vente échangée',
   ca_reinitialise: "Chiffre d'affaires réinitialisé",
   produit_modifie: 'Produit modifié',
   produit_supprime: 'Produit supprimé',

@@ -229,9 +229,29 @@
         "montantPaye": { "type": "number" },
         "dateEcheanceCredit": { "type": "string", "maxLength": 40 },
         "paiementsCredit": { "type": "array", "description": "Bounded array (up to 100) of credit repayments." },
+        "evenementId": { "type": "string", "maxLength": 128 },
+        "evenementNom": { "type": "string", "maxLength": 120 },
+        "echanges": { "type": "array", "description": "Bounded array (up to 50) of automated product exchange records." },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["shopId", "id", "numeroFacture", "date", "clientNom", "modePaiement", "lignes", "total", "updatedAt"]
+    },
+    "EvenementVente": {
+      "title": "EvenementVente",
+      "description": "Custom private/party/concert sale event with temporary product selling price overrides.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nom": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 300 },
+        "dateEvenement": { "type": "string", "maxLength": 40 },
+        "actif": { "type": "boolean" },
+        "prixSpeciaux": { "type": "object", "description": "Map of productId -> special selling price (max 500 entries)." },
+        "dateCreation": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shopId", "id", "nom", "description", "actif", "prixSpeciaux", "dateCreation", "updatedAt"]
     },
     "MouvementStock": {
       "title": "MouvementStock",
@@ -309,6 +329,7 @@
           "type": "string",
           "enum": [
             "vente_annulee",
+            "vente_echangee",
             "ca_reinitialise",
             "produit_modifie",
             "produit_supprime",
@@ -381,6 +402,10 @@
     "/shops/{shopId}/utilisateurs/{utilisateurId}": {
       "schema": { "$ref": "#/entities/Utilisateur" },
       "description": "Admin-only secondary local POS accounts."
+    },
+    "/shops/{shopId}/evenements/{evenementId}": {
+      "schema": { "$ref": "#/entities/EvenementVente" },
+      "description": "Private sale / party / concert events with custom temporary product prices."
     },
     "/shops/{shopId}/auditLogs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },

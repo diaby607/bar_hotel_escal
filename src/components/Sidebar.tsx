@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import {
   BarChart3,
   Boxes,
@@ -8,6 +9,7 @@ import {
   Moon,
   Package,
   PanelLeftClose,
+  PartyPopper,
   Settings,
   ShoppingCart,
   Sun,
@@ -16,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { peutAccederPage } from '../services/auth';
+import { creerEtatClicsSecret, enregistrerClicSecret } from '../services/tapSecret';
 import { PageId, ParametresBoutique, RoleUtilisateur, ThemeApparence } from '../types';
 
 interface SidebarProps {
@@ -29,6 +32,7 @@ interface SidebarProps {
   onFermerMobile: () => void;
   masqueDesktop?: boolean;
   onBasculerMasqueDesktop?: () => void;
+  onAccesSecretSuperAdmin?: () => void;
 }
 
 const ELEMENTS_MENU: { id: PageId; label: string; icone: typeof Home }[] = [
@@ -36,6 +40,7 @@ const ELEMENTS_MENU: { id: PageId; label: string; icone: typeof Home }[] = [
   { id: 'produits', label: 'Produits', icone: Package },
   { id: 'categories', label: 'Catégories', icone: LayoutGrid },
   { id: 'caisse', label: 'Ventes (Caisse)', icone: ShoppingCart },
+  { id: 'evenements', label: 'Ventes privées', icone: PartyPopper },
   { id: 'credits', label: 'Crédits', icone: CreditCard },
   { id: 'historique', label: 'Historique des ventes', icone: History },
   { id: 'magasin', label: 'Magasin', icone: Warehouse },
@@ -56,7 +61,20 @@ export default function Sidebar({
   onFermerMobile,
   masqueDesktop = false,
   onBasculerMasqueDesktop,
+  onAccesSecretSuperAdmin,
 }: SidebarProps) {
+  const clicsLogoRef = useRef(creerEtatClicsSecret());
+
+  const gererClicLogo = () => {
+    if (!onAccesSecretSuperAdmin) return;
+    const { etatSuivant, declenche } = enregistrerClicSecret(clicsLogoRef.current, Date.now());
+    clicsLogoRef.current = etatSuivant;
+    if (declenche) {
+      onAccesSecretSuperAdmin();
+      onFermerMobile();
+    }
+  };
+
   const selectionner = (page: PageId) => {
     onChangerPage(page);
     onFermerMobile();
@@ -88,12 +106,20 @@ export default function Sidebar({
           {/* En-tête de la marque */}
           <div className="flex items-center justify-between border-b border-slate-200 px-3.5 py-3 dark:border-slate-800">
             <div className="flex items-center gap-2.5">
-              <img
-                src={parametres.logoDataUrl || '/pwa-192x192.png'}
-                alt={`Logo ${parametres.nomBoutique}`}
-                referrerPolicy="no-referrer"
-                className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 bg-slate-50 object-contain dark:border-slate-700 dark:bg-slate-800"
-              />
+              <button
+                type="button"
+                onClick={gererClicLogo}
+                aria-label={`Logo ${parametres.nomBoutique}`}
+                className="shrink-0 rounded-lg focus:outline-none active:scale-95 transition-transform"
+              >
+                <img
+                  src={parametres.logoDataUrl || '/pwa-192x192.png'}
+                  alt=""
+                  draggable={false}
+                  referrerPolicy="no-referrer"
+                  className="h-8 w-8 select-none rounded-lg border border-slate-200 bg-slate-50 object-contain dark:border-slate-700 dark:bg-slate-800"
+                />
+              </button>
               <div className="min-w-0">
                 <div className="truncate text-base font-bold tracking-tight text-slate-950 dark:text-white">
                   {parametres.nomBoutique}

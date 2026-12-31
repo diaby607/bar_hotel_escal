@@ -368,6 +368,40 @@ export default function FactureImprimable({
               </div>
             </div>
 
+            {vente.echanges && vente.echanges.length > 0 && (
+              <div className="rounded-lg border border-orange-200 bg-orange-50/60 p-3 text-xs text-slate-700">
+                <div className="mb-1.5 font-bold uppercase tracking-wide text-orange-800">
+                  Échange(s) effectué(s) sur ce reçu ({vente.echanges.length})
+                </div>
+                <div className="space-y-1.5">
+                  {vente.echanges.map((ech) => (
+                    <div
+                      key={ech.id}
+                      className="flex flex-wrap items-baseline justify-between gap-2 border-t border-orange-200/70 pt-1.5 first:border-t-0 first:pt-0"
+                    >
+                      <div>
+                        <span className="font-semibold text-slate-800">
+                          {formatDateCourte(ech.date)}
+                        </span>{' '}
+                        · Retour :{' '}
+                        {ech.lignesRetournees.map((l) => `${l.quantite}× ${l.nomProduit}`).join(', ')}{' '}
+                        → Remis :{' '}
+                        {ech.lignesNouvelles.map((l) => `${l.quantite}× ${l.nomProduit}`).join(', ')}
+                        {ech.motif ? ` (${ech.motif})` : ''}
+                      </div>
+                      <span className="font-mono font-bold text-slate-900">
+                        {ech.difference > 0
+                          ? `Supplément +${formatPrix(ech.difference, parametres.devise)}`
+                          : ech.difference < 0
+                            ? `Remboursement ${formatPrix(ech.difference, parametres.devise)}`
+                            : 'Échange égal'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Pied de page avec zones de signature */}
             <div className="space-y-5 border-t border-slate-200 pt-4">
               <div className="grid grid-cols-2 gap-6 text-center text-[11px] text-slate-500">
@@ -526,6 +560,27 @@ export default function FactureImprimable({
             )}
           </div>
 
+          {vente.echanges && vente.echanges.length > 0 && (
+            <div className="mt-3 rounded-lg border border-orange-200 bg-orange-50/60 px-2.5 py-2 text-[10px] text-slate-700">
+              <div className="font-bold text-orange-800">
+                Échange(s) : {vente.echanges.length}
+              </div>
+              {vente.echanges.map((ech) => (
+                <div key={ech.id} className="mt-1">
+                  {formatDateCourte(ech.date)} : -
+                  {ech.lignesRetournees.map((l) => `${l.quantite}× ${l.nomProduit}`).join(', ')} / +
+                  {ech.lignesNouvelles.map((l) => `${l.quantite}× ${l.nomProduit}`).join(', ')} (
+                  {ech.difference > 0
+                    ? `+${formatPrix(ech.difference, parametres.devise)}`
+                    : ech.difference < 0
+                      ? formatPrix(ech.difference, parametres.devise)
+                      : '0'}
+                  )
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="mt-4 flex items-center justify-between gap-3 border-t border-dashed border-slate-200 pt-2.5">
             <p className="flex-1 text-[11px] text-slate-500">{messagePied}</p>
             <div className="flex shrink-0 flex-col items-center">
@@ -663,6 +718,30 @@ export default function FactureImprimable({
                   <span>RESTE À PAYER</span>
                   <span>{formatPrix(reste, parametres.devise)}</span>
                 </div>
+              </>
+            )}
+            {vente.echanges && vente.echanges.length > 0 && (
+              <>
+                <div className="my-1 border-t border-dashed border-black" />
+                <div className="font-bold">ECHANGES ({vente.echanges.length})</div>
+                {vente.echanges.map((ech) => (
+                  <div key={ech.id} className="text-[9px]">
+                    <div>
+                      Ret: {ech.lignesRetournees.map((l) => `${l.quantite}x ${l.nomProduit}`).join(', ')}
+                    </div>
+                    <div>
+                      Rem: {ech.lignesNouvelles.map((l) => `${l.quantite}x ${l.nomProduit}`).join(', ')}
+                    </div>
+                    <div className="font-bold">
+                      Diff:{' '}
+                      {ech.difference > 0
+                        ? `+${formatPrix(ech.difference, parametres.devise)}`
+                        : ech.difference < 0
+                          ? formatPrix(ech.difference, parametres.devise)
+                          : '0'}
+                    </div>
+                  </div>
+                ))}
               </>
             )}
           </div>

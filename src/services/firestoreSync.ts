@@ -36,6 +36,8 @@ import {
   BaseDonnees,
   Categorie,
   Depense,
+  EchangeVente,
+  EvenementVente,
   InfosBoutique,
   MouvementStock,
   PaiementCredit,
@@ -54,6 +56,7 @@ import {
   creerBaseVideBoutique,
   estShopIdValide,
 } from './boutique';
+import { normaliserPrixSpeciaux } from './evenements';
 import { assurerCodesQrProduits } from './qrCode';
 import { hacherMotDePasse } from './securite';
 import { appliquerMouvementSurProduit } from './stockMagasin';
@@ -394,6 +397,64 @@ function sanitizeVente(v: Vente, shopId?: string) {
       return item;
     });
   }
+  if (v.evenementId?.trim()) out.evenementId = trunc(v.evenementId.trim(), 128);
+  if (v.evenementNom?.trim()) out.evenementNom = trunc(v.evenementNom.trim(), 120);
+  if (Array.isArray(v.echanges)) {
+    out.echanges = v.echanges.slice(-50).map((e) => sanitizeEchange(e));
+  }
+  return out;
+}
+
+function sanitizeLignes(lignes: Vente['lignes']) {
+  return (lignes ?? []).slice(0, MAX_ARRAY_ITEMS).map((l) => ({
+    produitId: trunc(l.produitId, 128),
+    reference: trunc(l.reference, 80),
+    nomProduit: nonEmptyTrunc(l.nomProduit, 'Article', 160),
+    quantite: nonNeg(l.quantite),
+    prixAchatUnitaire: nonNeg(l.prixAchatUnitaire),
+    prixUnitaire: nonNeg(l.prixUnitaire),
+    sousTotal: nonNeg(l.sousTotal),
+  }));
+}
+
+function sanitizeEchange(e: EchangeVente): Record<string, unknown> {
+  const out: Record<string, unknown> = {
+    id: trunc(e.id, 128),
+    date: nonEmptyTrunc(e.date, new Date().toISOString(), 40),
+    modePaiement: ['Especes', 'Orange Money', 'Moov Money', 'Carte'].includes(e.modePaiement)
+      ? e.modePaiement
+      : 'Especes',
+    lignesRetournees: sanitizeLignes(e.lignesRetournees),
+    lignesNouvelles: sanitizeLignes(e.lignesNouvelles),
+    totalRetour: nonNeg(e.totalRetour),
+    totalNouveau: nonNeg(e.totalNouveau),
+    difference: Number.isFinite(Number(e.difference)) ? Math.round(Number(e.difference)) : 0,
+  };
+  if (e.motif?.trim()) out.motif = trunc(e.motif.trim(), 200);
+  if (e.vendeur?.trim()) out.vendeur = trunc(e.vendeur.trim(), 100);
+  return out;
+}
+
+function sanitizeEvenement(e: EvenementVente, shopId?: string) {
+  const id = safeId(e.id);
+  const prixPropres = normaliserPrixSpeciaux(e.prixSpeciaux);
+  const prixLimites: Record<string, number> = {};
+  for (const [k, val] of Object.entries(prixPropres).slice(0, 500)) {
+    prixLimites[k] = val;
+  }
+  const out: Record<string, unknown> = {
+    shopId: activeShopId(shopId),
+    id,
+    nom: nonEmptyTrunc(e.nom, 'Vente spéciale', 120),
+    description: trunc(e.description ?? '', 300),
+    actif: Boolean(e.actif),
+    prixSpeciaux: prixLimites,
+    dateCreation: nonEmptyTrunc(e.dateCreation, new Date().toISOString(), 40),
+    updatedAt: serverTimestamp(),
+  };
+  if (e.dateEvenement?.trim()) {
+    out.dateEvenement = trunc(e.dateEvenement.trim(), 40);
+  }
   return out;
 }
 
@@ -707,6 +768,7 @@ export interface CallbacksTempsReel {
   onMouvements: (mouvements: MouvementStock[]) => void;
   onDepenses: (depenses: Depense[]) => void;
   onApports: (apports: ApportCaisse[]) => void;
+  onEvenements?: (evenements: EvenementVente[]) => void;
   onParametres: (parametres: Partial<ParametresBoutique>) => void;
   onCodeMaitre: (code: string | undefined) => void;
   onUtilisateurs: (utilisateurs: Utilisateur[]) => void;
@@ -809,6 +871,9 @@ export function abonnerBoutiqueTempsReel(
           if (Array.isArray(data.paiementsCredit)) {
             v.paiementsCredit = data.paiementsCredit as PaiementCredit[];
           }
+          if (typeof data.evenementId === 'string') v.evenementId = data.evenementId;
+          if (typeof data.evenementNom === 'string') v.evenementNom = data.evenementNom;
+          if (Array.isArray(data.echanges)) v.echanges = data.echanges as EchangeVente[];
           return v;
         });
         callbacks.onVentes(trierParDateDesc(list));
@@ -894,6 +959,41 @@ export function abonnerBoutiqueTempsReel(
       (err) => logFirestoreError(err, OperationType.LIST, `shops/${cible}/apportsCaisse`, callbacks.onSyncError)
     )
   );
+
+  if (callbacks.onEvenements) {
+    const cbEvenements = callbacks.onEvenements;
+    const qEvenements = query(
+      subCol('evenements', cible),
+      where('shopId', '==', cible),
+      limit(100)
+    );
+    unsubs.push(
+      onSnapshot(
+        qEvenements,
+        (snap) => {
+          const list = snap.docs.map((d) => {
+            const data = d.data() as Record<string, unknown>;
+            const ev: EvenementVente = {
+              id: String(data.id ?? d.id),
+              nom: String(data.nom ?? ''),
+              description: String(data.description ?? ''),
+              actif: data.actif !== false,
+              prixSpeciaux: normaliserPrixSpeciaux(data.prixSpeciaux),
+              dateCreation: String(data.dateCreation ?? ''),
+            };
+            if (typeof data.dateEvenement === 'string' && data.dateEvenement) {
+              ev.dateEvenement = data.dateEvenement;
+            }
+            return ev;
+          });
+          list.sort((a, b) => b.dateCreation.localeCompare(a.dateCreation));
+          cbEvenements(list);
+        },
+        (err) =>
+          logFirestoreError(err, OperationType.LIST, `shops/${cible}/evenements`, callbacks.onSyncError)
+      )
+    );
+  }
 
   unsubs.push(
     onSnapshot(
@@ -1139,6 +1239,65 @@ export async function fsSupprimerVente(
   }
 }
 
+export async function fsEffectuerEchangeVente(
+  venteMiseAJour: Vente,
+  echange: EchangeVente,
+  mouvements: MouvementStock[],
+  deltaStockParProduit: Record<string, number>
+): Promise<void> {
+  const path = `shops/${activeShopId()}/ventes/${safeId(venteMiseAJour.id)}`;
+  try {
+    await runTransaction(db, async (tx) => {
+      const vRef = subDoc('ventes', venteMiseAJour.id);
+      const vSnap = await tx.get(vRef);
+      if (!vSnap.exists()) return;
+
+      const existant = vSnap.data() as Record<string, unknown>;
+      const echangesExistants = Array.isArray(existant.echanges)
+        ? (existant.echanges as EchangeVente[])
+        : [];
+      // Idempotence pour les reprises de la file hors ligne
+      if (echangesExistants.some((e) => e.id === echange.id)) return;
+
+      const productEntries: Array<{ ref: ReturnType<typeof doc>; newStock: number }> = [];
+      for (const [produitId, delta] of Object.entries(deltaStockParProduit)) {
+        if (!delta) continue;
+        const pRef = subDoc('produits', produitId);
+        const pSnap = await tx.get(pRef);
+        if (pSnap.exists()) {
+          const currentStock = Number(pSnap.data().stock ?? 0);
+          productEntries.push({ ref: pRef, newStock: Math.max(0, currentStock + delta) });
+        }
+      }
+
+      const maj: Record<string, unknown> = {
+        lignes: sanitizeLignes(venteMiseAJour.lignes),
+        sousTotalBrut: nonNeg(venteMiseAJour.sousTotalBrut ?? venteMiseAJour.total),
+        remise: nonNeg(venteMiseAJour.remise ?? 0),
+        total: nonNeg(venteMiseAJour.total),
+        echanges: [...echangesExistants, echange].slice(-50).map((e) => sanitizeEchange(e)),
+        updatedAt: serverTimestamp(),
+      };
+      if (venteMiseAJour.estCredit && typeof venteMiseAJour.montantPaye === 'number') {
+        maj.montantPaye = nonNeg(venteMiseAJour.montantPaye);
+      }
+
+      tx.update(vRef, maj);
+      for (const entry of productEntries) {
+        tx.update(entry.ref, {
+          stock: entry.newStock,
+          updatedAt: serverTimestamp(),
+        });
+      }
+      for (const mvt of mouvements) {
+        tx.set(subDoc('mouvementsStock', mvt.id), sanitizeMouvement(mvt));
+      }
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function fsSupprimerChiffreAffaires(): Promise<void> {
   const cible = activeShopId();
   const path = `shops/${cible}/ventes`;
@@ -1381,6 +1540,24 @@ export async function fsSupprimerApportCaisse(id: string): Promise<void> {
   const path = `shops/${activeShopId()}/apportsCaisse/${safeId(id)}`;
   try {
     await deleteDoc(subDoc('apportsCaisse', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function fsSauvegarderEvenement(evenement: EvenementVente): Promise<void> {
+  const path = `shops/${activeShopId()}/evenements/${safeId(evenement.id)}`;
+  try {
+    await setDoc(subDoc('evenements', evenement.id), sanitizeEvenement(evenement));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function fsSupprimerEvenement(id: string): Promise<void> {
+  const path = `shops/${activeShopId()}/evenements/${safeId(id)}`;
+  try {
+    await deleteDoc(subDoc('evenements', id));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -2122,6 +2299,7 @@ export async function fsSupprimerBoutique(shopId: string): Promise<void> {
       'mouvementsStock',
       'depenses',
       'apportsCaisse',
+      'evenements',
       'utilisateurs',
       'auditLogs',
     ];

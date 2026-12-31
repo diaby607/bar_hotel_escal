@@ -1,13 +1,17 @@
 import { ChangeEvent, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Calendar,
   Camera,
   CheckCircle2,
   Download,
   Minus,
   Package,
+  PartyPopper,
+  PauseCircle,
   Percent,
+  Play,
   Plus,
   Printer,
   Receipt,
@@ -19,21 +23,33 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
+import EchangeVenteModal from '../components/EchangeVenteModal';
 import FactureImprimable, { FormatImpression } from '../components/FactureImprimable';
 import ModalCreationRapideProduit from '../components/ModalCreationRapideProduit';
 import ScannerCodeModal, { ResultatScan } from '../components/ScannerCodeModal';
 import { useToast } from '../context/ToastContext';
 import { useScannerDouchette } from '../hooks/useScannerDouchette';
 import { jouerBipScan } from '../services/audioScan';
+import { SHOP_ID_PRINCIPAL } from '../services/boutique';
 import {
   evaluerLimiteCredit,
   getRaccourcisEcheanceCredit,
   obtenirDateLocaleYMD,
 } from '../services/credits';
+import { ResultatEchange } from '../services/echanges';
 import {
   imprimerOuTelechargerFacture,
   telechargerPdfFacture,
 } from '../services/impressionFacture';
+import {
+  PanierEnAttente,
+  ajouterPanierEnAttente,
+  calculerResumePanierAttente,
+  chargerPaniersEnAttente,
+  reprendrePanierEnAttente,
+  sauvegarderPaniersEnAttente,
+  supprimerPanierEnAttente,
+} from '../services/paniersAttente';
 import { chargerPreferencesScan } from '../services/preferencesScan';
 import {
   adapterCodeDouchette,
@@ -41,10 +57,16 @@ import {
   detecterProbableQwertyAzerty,
   obtenirCodeQrProduit,
   trouverProduitParCodeScanne,
+  trouverVenteParCodeScanne,
 } from '../services/qrCode';
+import {
+  appliquerEvenementAuPanier,
+  obtenirPrixEffectifProduit,
+} from '../services/evenements';
 import {
   Categorie,
   DesignFactureA4,
+  EvenementVente,
   LigneVente,
   ModePaiement,
   ParametresBoutique,
@@ -58,12 +80,18 @@ interface VentesCaissePageProps {
   produits: Produit[];
   categories: Categorie[];
   ventes: Vente[];
+  evenements?: EvenementVente[];
+  evenementActifId?: string | null;
+  onChangerEvenementActif?: (evenementId: string | null) => void;
+  onAllerEvenements?: () => void;
   parametres: ParametresBoutique;
   nombreVentesExistantes: number;
   vendeurNom?: string;
+  shopId?: string;
   onValiderVente: (vente: Vente) => void;
   onAjouterProduit: (produit: Produit) => void;
   onModifierProduit?: (produit: Produit) => void;
+  onEffectuerEchange?: (resultat: ResultatEchange) => void;
   peutModifierProduit?: boolean;
 }
 
@@ -76,18 +104,36 @@ export default function VentesCaissePage({
   produits,
   categories,
   ventes,
+  evenements = [],
+  evenementActifId = null,
+  onChangerEvenementActif,
+  onAllerEvenements,
   parametres,
   nombreVentesExistantes,
   vendeurNom,
+  shopId = SHOP_ID_PRINCIPAL,
   onValiderVente,
   onAjouterProduit,
   onModifierProduit,
+  onEffectuerEchange,
   peutModifierProduit = false,
 }: VentesCaissePageProps) {
   const toast = useToast();
   const [recherche, setRecherche] = useState('');
+  const [evenementLocalId, setEvenementLocalId] = useState<string | null>(null);
   const inputImageRapideRef = useRef<HTMLInputElement | null>(null);
   const produitImageCibleRef = useRef<Produit | null>(null);
+
+  const evenementsActifs = useMemo(
+    () => evenements.filter((ev) => ev.actif),
+    [evenements]
+  );
+
+  const idEvenementSelectionne = onChangerEvenementActif ? evenementActifId : evenementLocalId;
+  const evenementActif = useMemo(
+    () => evenementsActifs.find((ev) => ev.id === idEvenementSelectionne) ?? null,
+    [evenementsActifs, idEvenementSelectionne]
+  );
 
   const produitParId = useMemo(() => {
     const map = new Map<string, Produit>();
@@ -139,6 +185,11 @@ export default function VentesCaissePage({
   );
   const [apercuOuvert, setApercuOuvert] = useState(false);
   const [scannerOuvert, setScannerOuvert] = useState(false);
+  const [scannerEchangeOuvert, setScannerEchangeOuvert] = useState(false);
+  const [venteAEchanger, setVenteAEchanger] = useState<Vente | null>(null);
+  const [paniersAttente, setPaniersAttente] = useState<PanierEnAttente[]>(() =>
+    chargerPaniersEnAttente(shopId)
+  );
   const [codeCreationRapide, setCodeCreationRapide] = useState<string | null>(null);
   const [retourScanBarre, setRetourScanBarre] = useState<{
     statut: 'succes' | 'erreur';
@@ -156,6 +207,134 @@ export default function VentesCaissePage({
   useEffect(() => {
     panierRef.current = panier;
   }, [panier]);
+
+  // Recalcule automatiquement les prix du panier si on change de mode (normal ↔ événement) ou si les tarifs changent en temps réel
+  useEffect(() => {
+    setPanier((prev) => {
+      if (prev.length === 0) return prev;
+      const maj = appliquerEvenementAuPanier(prev, produits, evenementActif);
+      const change = maj.some(
+        (l, idx) =>
+          l.prixUnitaire !== prev[idx]?.prixUnitaire || l.sousTotal !== prev[idx]?.sousTotal
+      );
+      if (!change) return prev;
+      panierRef.current = maj;
+      return maj;
+    });
+  }, [evenementActif, produits]);
+
+  const selectionnerEvenement = (nouvelId: string | null) => {
+    if (onChangerEvenementActif) {
+      onChangerEvenementActif(nouvelId);
+    } else {
+      setEvenementLocalId(nouvelId);
+    }
+    const cible = nouvelId ? evenementsActifs.find((ev) => ev.id === nouvelId) ?? null : null;
+    if (cible) {
+      toast.info(
+        `Mode « ${cible.nom} »`,
+        'Les prix spéciaux de cette occasion sont maintenant appliqués.'
+      );
+    } else {
+      toast.info('Vente normale', 'Retour aux prix normaux du catalogue.');
+    }
+  };
+
+  useEffect(() => {
+    setPaniersAttente(chargerPaniersEnAttente(shopId));
+  }, [shopId]);
+
+  const persisterPaniersAttente = (liste: PanierEnAttente[]) => {
+    setPaniersAttente(liste);
+    sauvegarderPaniersEnAttente(liste, shopId);
+  };
+
+  const reinitialiserPanierActif = () => {
+    setPanier([]);
+    panierRef.current = [];
+    setClientNom('');
+    setClientTelephone('');
+    setModeRemise('montant');
+    setRemiseInput('0');
+    setEstCredit(false);
+    setAcompteInput('0');
+    setDateEcheanceCredit('');
+    setErreur('');
+  };
+
+  const mettreActuelEnAttente = () => {
+    const res = ajouterPanierEnAttente(paniersAttente, {
+      lignes: panier,
+      clientNom,
+      clientTelephone,
+      modeRemise,
+      remiseInput,
+      estCredit,
+      acompteInput,
+      dateEcheanceCredit,
+      modePaiement,
+      evenementId: idEvenementSelectionne ?? null,
+    });
+    if ('erreur' in res) {
+      toast.attention('Mise en attente impossible', res.erreur);
+      return;
+    }
+    persisterPaniersAttente(res.paniers);
+    reinitialiserPanierActif();
+    setPanierOuvert(false);
+    toast.info('Panier mis en attente', `« ${res.cree.nom} » est sauvegardé. Servez le client suivant.`);
+  };
+
+  const reprendreUnPanier = (id: string) => {
+    let baseListe = paniersAttente;
+    // Si un autre panier est déjà en cours, on le met automatiquement en attente pour ne rien perdre
+    if (panier.length > 0) {
+      const sauvegarde = ajouterPanierEnAttente(baseListe, {
+        lignes: panier,
+        clientNom,
+        clientTelephone,
+        modeRemise,
+        remiseInput,
+        estCredit,
+        acompteInput,
+        dateEcheanceCredit,
+        modePaiement,
+        evenementId: idEvenementSelectionne ?? null,
+      });
+      if ('erreur' in sauvegarde) {
+        toast.attention('Limite atteinte', sauvegarde.erreur);
+        return;
+      }
+      baseListe = sauvegarde.paniers;
+    }
+
+    const { panierRepris, restants } = reprendrePanierEnAttente(baseListe, id);
+    if (!panierRepris) return;
+
+    persisterPaniersAttente(restants);
+    setPanier(panierRepris.lignes);
+    panierRef.current = panierRepris.lignes;
+    setClientNom(panierRepris.clientNom);
+    setClientTelephone(panierRepris.clientTelephone);
+    setModeRemise(panierRepris.modeRemise);
+    setRemiseInput(panierRepris.remiseInput);
+    setEstCredit(panierRepris.estCredit);
+    setAcompteInput(panierRepris.acompteInput);
+    setDateEcheanceCredit(panierRepris.dateEcheanceCredit);
+    setModePaiement(panierRepris.modePaiement);
+    if (onChangerEvenementActif) {
+      onChangerEvenementActif(panierRepris.evenementId);
+    } else {
+      setEvenementLocalId(panierRepris.evenementId);
+    }
+    setErreur('');
+    setPanierOuvert(true);
+    toast.succes('Panier repris', `Reprise de « ${panierRepris.nom} ».`);
+  };
+
+  const supprimerUnPanierAttente = (id: string) => {
+    persisterPaniersAttente(supprimerPanierEnAttente(paniersAttente, id));
+  };
 
   useEffect(() => {
     return () => {
@@ -230,7 +409,7 @@ export default function VentesCaissePage({
   const clientsConnus = useMemo<ClientConnu[]>(() => {
     const vus = new Map<string, ClientConnu>();
     for (const v of ventes) {
-      const nom = v.clientNom.trim();
+      const nom = (v.clientNom ?? '').trim();
       const tel = v.clientTelephone?.trim();
       if (!nom || (nom.toLowerCase() === 'client comptoir' && !tel)) continue;
       const chiffres = (tel ?? '').replace(/^00/, '').replace(/\D/g, '');
@@ -315,13 +494,16 @@ export default function VentesCaissePage({
         );
       }
 
+      const { prix: prixUnitaire } = obtenirPrixEffectifProduit(produit, evenementActif);
+
       const nouveauPanier: LigneVente[] = existant
         ? courant.map((l) =>
             l.produitId === produit.id
               ? {
                   ...l,
                   quantite: nouvelleQuantite,
-                  sousTotal: nouvelleQuantite * l.prixUnitaire,
+                  prixUnitaire,
+                  sousTotal: Math.round(nouvelleQuantite * prixUnitaire * 100) / 100,
                 }
               : l
           )
@@ -333,8 +515,8 @@ export default function VentesCaissePage({
               nomProduit: produit.nom,
               quantite: nouvelleQuantite,
               prixAchatUnitaire: produit.prixAchat,
-              prixUnitaire: produit.prixVente,
-              sousTotal: nouvelleQuantite * produit.prixVente,
+              prixUnitaire,
+              sousTotal: Math.round(nouvelleQuantite * prixUnitaire * 100) / 100,
             },
           ];
 
@@ -346,7 +528,7 @@ export default function VentesCaissePage({
         message: `${produit.nom} ajouté (×${nouvelleQuantite})`,
       };
     },
-    [toast]
+    [toast, evenementActif]
   );
 
   const traiterCodeScanne = useCallback(
@@ -394,15 +576,16 @@ export default function VentesCaissePage({
         );
       }
 
+      const { prix: prixScan } = obtenirPrixEffectifProduit(produit, evenementActif);
       return {
         statut: 'succes',
         titre: produit.nom,
-        detail: `${formatPrix(produit.prixVente, parametres.devise)} · ×${res.quantite} dans le panier`,
+        detail: `${formatPrix(prixScan, parametres.devise)} · ×${res.quantite} dans le panier`,
         produitId: produit.id,
         quantitePanier: res.quantite,
       };
     },
-    [produits, ajouterAuPanier, afficherRetourScanBarre, parametres.devise]
+    [produits, ajouterAuPanier, afficherRetourScanBarre, parametres.devise, evenementActif]
   );
 
   const gererToucheRecherche = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -652,6 +835,8 @@ export default function VentesCaissePage({
             ]
           : []
         : undefined,
+      evenementId: evenementActif?.id,
+      evenementNom: evenementActif?.nom,
     };
 
     onValiderVente(nouvelleVente);
@@ -713,6 +898,21 @@ export default function VentesCaissePage({
               </span>
             </button>
 
+            {onEffectuerEchange && (
+              <button
+                type="button"
+                onClick={() => {
+                  setErreur('');
+                  setScannerEchangeOuvert(true);
+                }}
+                title="Scanner un reçu client pour échanger des produits"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-3 text-xs font-semibold text-orange-700 transition-colors hover:bg-orange-100 sm:text-sm dark:border-orange-800/70 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-950/60"
+              >
+                <ArrowLeftRight className="h-4 w-4" />
+                <span>Échanger</span>
+              </button>
+            )}
+
             {derniereVente && (
               <button
                 type="button"
@@ -743,6 +943,98 @@ export default function VentesCaissePage({
             </button>
           </div>
         </div>
+
+        {/* Sélecteur d'occasion : Vente normale vs Vente privée / fête */}
+        {(evenementsActifs.length > 0 || onAllerEvenements) && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 dark:border-slate-800">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                <PartyPopper
+                  className={`h-3.5 w-3.5 ${
+                    evenementActif ? 'text-orange-500' : 'text-slate-400'
+                  }`}
+                />
+                Tarif :
+              </span>
+              <select
+                value={evenementActif?.id ?? ''}
+                onChange={(e) => selectionnerEvenement(e.target.value || null)}
+                aria-label="Choisir le type de vente (normale ou événement)"
+                className={`h-8 max-w-full rounded-lg border px-2 text-xs font-semibold focus:outline-none ${
+                  evenementActif
+                    ? 'border-orange-400 bg-orange-50 text-orange-800 dark:border-orange-600 dark:bg-orange-950/50 dark:text-orange-200'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                }`}
+              >
+                <option value="">Vente normale (tarif boutique)</option>
+                {evenementsActifs.map((ev) => (
+                  <option key={ev.id} value={ev.id}>
+                    {ev.nom}
+                  </option>
+                ))}
+              </select>
+              {evenementActif && (
+                <button
+                  type="button"
+                  onClick={() => selectionnerEvenement(null)}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-orange-200 bg-white px-2.5 text-[11px] font-semibold text-orange-700 hover:bg-orange-50 dark:border-orange-800 dark:bg-slate-900 dark:text-orange-300"
+                >
+                  <X className="h-3 w-3" />
+                  Tarif normal
+                </button>
+              )}
+            </div>
+            {onAllerEvenements && (
+              <button
+                type="button"
+                onClick={onAllerEvenements}
+                className="text-[11px] font-semibold text-[#0A3072] hover:underline dark:text-orange-400"
+              >
+                Gérer les ventes privées
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Barre compacte des paniers mis en attente (multi-paniers) */}
+        {paniersAttente.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2 dark:border-slate-800">
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+              <PauseCircle className="h-3.5 w-3.5" />
+              En attente ({paniersAttente.length}) :
+            </span>
+            {paniersAttente.map((pa) => {
+              const resume = calculerResumePanierAttente(pa);
+              return (
+                <div
+                  key={pa.id}
+                  className="inline-flex h-8 items-center gap-1 overflow-hidden rounded-lg border border-amber-200 bg-amber-50 pl-2 pr-1 text-[11px] font-semibold text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
+                >
+                  <button
+                    type="button"
+                    onClick={() => reprendreUnPanier(pa.id)}
+                    className="inline-flex items-center gap-1.5 hover:text-[#0A3072] dark:hover:text-white"
+                    title={`Reprendre le panier « ${pa.nom} »`}
+                  >
+                    <Play className="h-3 w-3 shrink-0 fill-current" />
+                    <span className="max-w-[110px] truncate">{pa.nom}</span>
+                    <span className="rounded bg-white/80 px-1 font-mono text-[10px] tabular-nums text-amber-800 dark:bg-slate-900/70 dark:text-amber-300">
+                      {resume.nbArticles} art. · {formatPrix(resume.totalNet, parametres.devise)}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => supprimerUnPanierAttente(pa.id)}
+                    aria-label={`Supprimer panier en attente ${pa.nom}`}
+                    className="rounded p-1 text-amber-700/70 hover:bg-amber-200/70 hover:text-red-700 dark:text-amber-300/70 dark:hover:bg-amber-900/60"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {retourScanBarre && !panierOuvert && !scannerOuvert && (
           <div
@@ -857,9 +1149,30 @@ export default function VentesCaissePage({
                   </div>
 
                   <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 p-2.5 pt-2 dark:border-slate-800">
-                    <span className="font-mono text-xs font-bold text-blue-700 tabular-nums sm:text-sm dark:text-blue-400">
-                      {formatPrix(p.prixVente, parametres.devise)}
-                    </span>
+                    {(() => {
+                      const { prix, prixNormal, estSpecial } = obtenirPrixEffectifProduit(
+                        p,
+                        evenementActif
+                      );
+                      return (
+                        <div className="min-w-0">
+                          <span
+                            className={`block font-mono text-xs font-bold tabular-nums sm:text-sm ${
+                              estSpecial
+                                ? 'text-orange-600 dark:text-orange-400'
+                                : 'text-blue-700 dark:text-blue-400'
+                            }`}
+                          >
+                            {formatPrix(prix, parametres.devise)}
+                          </span>
+                          {estSpecial && (
+                            <span className="block font-mono text-[10px] text-slate-400 line-through tabular-nums">
+                              {formatPrix(prixNormal, parametres.devise)}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
                     <button
                       type="button"
                       disabled={p.stock <= 0}
@@ -898,8 +1211,24 @@ export default function VentesCaissePage({
                 <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   Panier ({nbArticlesPanier})
                 </h2>
+                {evenementActif && (
+                  <span className="max-w-[140px] truncate rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-800 dark:bg-orange-950/60 dark:text-orange-300">
+                    {evenementActif.nom}
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-1.5">
+                {panier.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={mettreActuelEnAttente}
+                    title="Mettre ce panier en attente pour servir un autre client"
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200 dark:hover:bg-amber-900/60"
+                  >
+                    <PauseCircle className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">En attente</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -1596,6 +1925,49 @@ export default function VentesCaissePage({
         }}
         onFermer={() => setCodeCreationRapide(null)}
       />
+
+      {onEffectuerEchange && (
+        <ScannerCodeModal
+          ouvert={scannerEchangeOuvert}
+          titre="Scanner un reçu pour échange"
+          sousTitre="Scannez le QR code du ticket client pour échanger des produits depuis la caisse"
+          onCodeDetecte={(code) => {
+            const trouvee = trouverVenteParCodeScanne(ventes, code);
+            if (!trouvee) {
+              return {
+                statut: 'erreur',
+                titre: 'Reçu introuvable',
+                detail: `Code : ${code}`,
+              };
+            }
+            setScannerEchangeOuvert(false);
+            setVenteAEchanger(trouvee);
+            return {
+              statut: 'succes',
+              titre: trouvee.numeroFacture,
+              detail: `${trouvee.clientNom} · ${formatPrix(trouvee.total, parametres.devise)}`,
+            };
+          }}
+          onFermer={() => setScannerEchangeOuvert(false)}
+        />
+      )}
+
+      {venteAEchanger && onEffectuerEchange && (
+        <EchangeVenteModal
+          vente={venteAEchanger}
+          produits={produits}
+          evenements={evenements}
+          devise={parametres.devise}
+          vendeurNom={vendeurNom}
+          onFermer={() => setVenteAEchanger(null)}
+          onValiderEchange={(resultat) => {
+            onEffectuerEchange(resultat);
+            setVenteAEchanger(null);
+            setDerniereVente(resultat.venteMiseAJour);
+            setApercuOuvert(true);
+          }}
+        />
+      )}
     </div>
   );
 }

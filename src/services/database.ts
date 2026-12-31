@@ -41,6 +41,7 @@ function normaliserBase(parsed: Partial<BaseDonnees>, shopId = SHOP_ID_PRINCIPAL
     mouvementsStock: parsed.mouvementsStock ?? baseDefaut.mouvementsStock,
     depenses: parsed.depenses ?? baseDefaut.depenses,
     apportsCaisse: Array.isArray(parsed.apportsCaisse) ? parsed.apportsCaisse : [],
+    evenements: Array.isArray(parsed.evenements) ? parsed.evenements : [],
     utilisateurs: parsed.utilisateurs ?? baseDefaut.utilisateurs,
     parametres: {
       ...paramsFusionnes,

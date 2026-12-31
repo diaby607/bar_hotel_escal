@@ -212,7 +212,8 @@ service cloud.firestore {
         data.keys().hasOnly([
           'shopId', 'id', 'numeroFacture', 'date', 'clientNom', 'clientTelephone',
           'modePaiement', 'lignes', 'sousTotalBrut', 'remise', 'total', 'vendeur',
-          'estCredit', 'montantPaye', 'dateEcheanceCredit', 'paiementsCredit', 'updatedAt'
+          'estCredit', 'montantPaye', 'dateEcheanceCredit', 'paiementsCredit',
+          'evenementId', 'evenementNom', 'updatedAt'
         ]) &&
         data.shopId == shopId && isValidId(data.shopId) &&
         data.id == venteId && isValidId(data.id) &&
@@ -234,6 +235,31 @@ service cloud.firestore {
           data.paiementsCredit.size() <= 100 &&
           (data.paiementsCredit.size() == 0 || data.paiementsCredit[0] is map)
         )) &&
+        isOptionalString(data, 'evenementId', 128) &&
+        isOptionalString(data, 'evenementNom', 120) &&
+        (!('echanges' in data) || (
+          data.echanges is list &&
+          data.echanges.size() <= 50 &&
+          (data.echanges.size() == 0 || data.echanges[0] is map)
+        )) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEvenement(data, shopId, evenementId) {
+      return data.keys().hasAll([
+          'shopId', 'id', 'nom', 'description', 'actif', 'prixSpeciaux', 'dateCreation', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'shopId', 'id', 'nom', 'description', 'dateEvenement', 'actif', 'prixSpeciaux', 'dateCreation', 'updatedAt'
+        ]) &&
+        data.shopId == shopId && isValidId(data.shopId) &&
+        data.id == evenementId && isValidId(data.id) &&
+        data.nom is string && data.nom.size() >= 1 && data.nom.size() <= 120 &&
+        data.description is string && data.description.size() <= 300 &&
+        isOptionalString(data, 'dateEvenement', 40) &&
+        data.actif is bool &&
+        data.prixSpeciaux is map && data.prixSpeciaux.size() <= 500 &&
+        data.dateCreation is string && data.dateCreation.size() >= 1 && data.dateCreation.size() <= 40 &&
         data.updatedAt is timestamp;
     }
 
@@ -317,6 +343,7 @@ service cloud.firestore {
         data.id == logId && isValidId(data.id) &&
         data.action in [
           'vente_annulee',
+          'vente_echangee',
           'ca_reinitialise',
           'produit_modifie',
           'produit_supprime',
@@ -431,13 +458,24 @@ service cloud.firestore {
         allow create: if isValidId(shopId) && isValidId(venteId) && isValidVente(incoming(), shopId, venteId) && isShopMember(shopId) && incoming().updatedAt == request.time;
         allow update: if isValidVente(incoming(), shopId, venteId) && isValidId(shopId) && isValidId(venteId) && incoming().shopId == existing().shopId && incoming().id == existing().id && incoming().updatedAt == request.time && (
           (isShopMember(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['montantPaye', 'paiementsCredit', 'dateEcheanceCredit', 'updatedAt'])) ||
+          (isShopMember(shopId) && incoming().diff(existing()).affectedKeys().hasOnly(['lignes', 'sousTotalBrut', 'remise', 'total', 'montantPaye', 'echanges', 'updatedAt'])) ||
           (isShopAdmin(shopId) && incoming().diff(existing()).affectedKeys().hasOnly([
             'numeroFacture', 'date', 'clientNom', 'clientTelephone', 'modePaiement',
             'lignes', 'sousTotalBrut', 'remise', 'total', 'vendeur',
-            'estCredit', 'montantPaye', 'dateEcheanceCredit', 'paiementsCredit', 'updatedAt'
+            'estCredit', 'montantPaye', 'dateEcheanceCredit', 'paiementsCredit',
+            'evenementId', 'evenementNom', 'echanges', 'updatedAt'
           ]))
         );
         allow delete: if isValidId(shopId) && isValidId(venteId) && isShopMember(shopId);
+      }
+
+      // Private / party / concert sales events with custom temporary product prices
+      match /evenements/{evenementId} {
+        allow get: if isValidId(shopId) && isValidId(evenementId) && isShopMember(shopId);
+        allow list: if isShopMember(shopId) && resource.data.shopId == shopId;
+        allow create: if isValidId(shopId) && isValidId(evenementId) && isValidEvenement(incoming(), shopId, evenementId) && isShopAdmin(shopId) && incoming().updatedAt == request.time;
+        allow update: if isValidEvenement(incoming(), shopId, evenementId) && isValidId(shopId) && isValidId(evenementId) && isShopAdmin(shopId) && incoming().shopId == existing().shopId && incoming().id == existing().id && incoming().dateCreation == existing().dateCreation && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['nom', 'description', 'dateEvenement', 'actif', 'prixSpeciaux', 'updatedAt']);
+        allow delete: if isValidId(shopId) && isValidId(evenementId) && isShopAdmin(shopId);
       }
 
       // Stock Movements (append-only; delete reserved for admins)

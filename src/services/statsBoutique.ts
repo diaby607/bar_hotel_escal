@@ -227,12 +227,32 @@ export function calculerStatsCompletesBoutique(
     margeVente -= remise;
     margeBrute += margeVente;
 
-    // Ventilation des encaissements par mode de paiement (inclut acompte + remboursements crédit)
+    // Ventilation des encaissements par mode de paiement (inclut acompte, remboursements crédit et échanges)
     if (!v.estCredit) {
       const mode: ModePaiement = MODES.includes(v.modePaiement) ? v.modePaiement : 'Especes';
-      const entry = modesMap.get(mode)!;
-      entry.montant += encaisse;
-      entry.nbOperations += 1;
+      const echanges = Array.isArray(v.echanges) ? v.echanges : [];
+      if (echanges.length === 0) {
+        const entry = modesMap.get(mode)!;
+        entry.montant += encaisse;
+        entry.nbOperations += 1;
+      } else {
+        const netEchanges = echanges.reduce(
+          (acc, e) => acc + (Number.isFinite(Number(e.difference)) ? Number(e.difference) : 0),
+          0
+        );
+        const montantBase = Math.max(0, encaisse - netEchanges);
+        const entryBase = modesMap.get(mode)!;
+        entryBase.montant += montantBase;
+        entryBase.nbOperations += 1;
+        for (const ech of echanges) {
+          const diff = Number.isFinite(Number(ech.difference)) ? Number(ech.difference) : 0;
+          if (diff === 0) continue;
+          const modeEch: ModePaiement = MODES.includes(ech.modePaiement) ? ech.modePaiement : mode;
+          const entryEch = modesMap.get(modeEch)!;
+          entryEch.montant += diff;
+          if (diff > 0) entryEch.nbOperations += 1;
+        }
+      }
     } else if (Array.isArray(v.paiementsCredit) && v.paiementsCredit.length > 0) {
       const totalRembourse = v.paiementsCredit.reduce(
         (acc, p) => acc + (Number.isFinite(p.montant) && p.montant > 0 ? p.montant : 0),

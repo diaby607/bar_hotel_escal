@@ -2,6 +2,8 @@ import {
   ApportCaisse,
   Categorie,
   Depense,
+  EchangeVente,
+  EvenementVente,
   MouvementStock,
   PaiementCredit,
   ParametresBoutique,
@@ -17,6 +19,7 @@ import {
   fsAjouterProduit,
   fsAjouterUtilisateur,
   fsChangerTheme,
+  fsEffectuerEchangeVente,
   fsEnregistrerMouvementStock,
   fsEnregistrerMouvementsStockLot,
   fsEnregistrerPaiementCredit,
@@ -24,11 +27,13 @@ import {
   fsModifierEcheanceCredit,
   fsModifierProduit,
   fsModifierUtilisateur,
+  fsSauvegarderEvenement,
   fsSauvegarderParametres,
   fsSupprimerApportCaisse,
   fsSupprimerCategorie,
   fsSupprimerChiffreAffaires,
   fsSupprimerDepense,
+  fsSupprimerEvenement,
   fsSupprimerProduit,
   fsSupprimerUtilisateur,
   fsSupprimerVente,
@@ -52,6 +57,13 @@ export type PayloadActionCloud =
   | { type: 'modifier_categorie'; categorie: Categorie }
   | { type: 'supprimer_categorie'; id: string }
   | { type: 'valider_vente'; vente: Vente }
+  | {
+      type: 'effectuer_echange';
+      venteMiseAJour: Vente;
+      echange: EchangeVente;
+      mouvements: MouvementStock[];
+      deltaStockParProduit: Record<string, number>;
+    }
   | { type: 'supprimer_vente'; id: string; mouvementsRetour: MouvementStock[] }
   | { type: 'supprimer_ca' }
   | { type: 'paiement_credit'; venteId: string; paiement: PaiementCredit }
@@ -62,6 +74,8 @@ export type PayloadActionCloud =
   | { type: 'supprimer_depense'; id: string }
   | { type: 'ajouter_apport'; apport: ApportCaisse }
   | { type: 'supprimer_apport'; id: string }
+  | { type: 'sauvegarder_evenement'; evenement: EvenementVente }
+  | { type: 'supprimer_evenement'; id: string }
   | { type: 'ajouter_utilisateur'; utilisateur: Utilisateur }
   | { type: 'modifier_utilisateur'; utilisateur: Utilisateur }
   | { type: 'supprimer_utilisateur'; id: string }
@@ -90,6 +104,7 @@ export type CollectionSync =
   | 'mouvementsStock'
   | 'depenses'
   | 'apportsCaisse'
+  | 'evenements'
   | 'parametres'
   | 'utilisateurs';
 
@@ -104,6 +119,7 @@ export function collectionPourAction(type: PayloadActionCloud['type']): Collecti
     case 'supprimer_categorie':
       return 'categories';
     case 'valider_vente':
+    case 'effectuer_echange':
     case 'supprimer_vente':
     case 'supprimer_ca':
     case 'paiement_credit':
@@ -118,6 +134,9 @@ export function collectionPourAction(type: PayloadActionCloud['type']): Collecti
     case 'ajouter_apport':
     case 'supprimer_apport':
       return 'apportsCaisse';
+    case 'sauvegarder_evenement':
+    case 'supprimer_evenement':
+      return 'evenements';
     case 'ajouter_utilisateur':
     case 'modifier_utilisateur':
     case 'supprimer_utilisateur':
@@ -137,6 +156,8 @@ export function actionNecessiteAdmin(type: PayloadActionCloud['type']): boolean 
     type === 'ajouter_utilisateur' ||
     type === 'modifier_utilisateur' ||
     type === 'supprimer_utilisateur' ||
+    type === 'sauvegarder_evenement' ||
+    type === 'supprimer_evenement' ||
     type === 'sauvegarder_parametres'
   );
 }
@@ -254,6 +275,7 @@ export function enfilerActionCloud(
       const p = file[i].payload;
       const toucheStock =
         (p.type === 'valider_vente' && p.vente.lignes.some((l) => l.produitId === idCible)) ||
+        (p.type === 'effectuer_echange' && idCible in p.deltaStockParProduit) ||
         (p.type === 'supprimer_vente' &&
           p.mouvementsRetour.some((m) => m.produitId === idCible)) ||
         (p.type === 'mouvement_stock' && p.mouvement.produitId === idCible) ||
@@ -335,6 +357,25 @@ export function enfilerActionCloud(
     return filtree;
   }
 
+  if (payload.type === 'sauvegarder_evenement') {
+    const filtree = file.filter(
+      (a) =>
+        !(a.payload.type === 'sauvegarder_evenement' && a.payload.evenement.id === payload.evenement.id)
+    );
+    filtree.push({ id: creerIdAction(), creeLe: new Date().toISOString(), tentatives: 0, payload });
+    sauvegarderFileAttenteCloud(filtree, cible);
+    return filtree;
+  }
+
+  if (payload.type === 'supprimer_evenement') {
+    const filtree = file.filter(
+      (a) => !(a.payload.type === 'sauvegarder_evenement' && a.payload.evenement.id === payload.id)
+    );
+    filtree.push({ id: creerIdAction(), creeLe: new Date().toISOString(), tentatives: 0, payload });
+    sauvegarderFileAttenteCloud(filtree, cible);
+    return filtree;
+  }
+
   const suivante = [
     ...file,
     { id: creerIdAction(), creeLe: new Date().toISOString(), tentatives: 0, payload },
@@ -352,6 +393,7 @@ export function collectionsAvecActionsEnAttente(file?: ActionCloudEnAttente[]): 
     // Une vente ou un mouvement de stock modifie aussi les quantités produits
     if (
       item.payload.type === 'valider_vente' ||
+      item.payload.type === 'effectuer_echange' ||
       item.payload.type === 'supprimer_vente' ||
       item.payload.type === 'mouvement_stock' ||
       item.payload.type === 'mouvements_stock_lot'
@@ -381,6 +423,13 @@ export async function executerPayloadCloud(
       return fsSupprimerCategorie(payload.id);
     case 'valider_vente':
       return fsValiderVente(payload.vente);
+    case 'effectuer_echange':
+      return fsEffectuerEchangeVente(
+        payload.venteMiseAJour,
+        payload.echange,
+        payload.mouvements,
+        payload.deltaStockParProduit
+      );
     case 'supprimer_vente':
       return fsSupprimerVente(payload.id, payload.mouvementsRetour);
     case 'supprimer_ca':
@@ -401,6 +450,10 @@ export async function executerPayloadCloud(
       return fsAjouterApportCaisse(payload.apport);
     case 'supprimer_apport':
       return fsSupprimerApportCaisse(payload.id);
+    case 'sauvegarder_evenement':
+      return fsSauvegarderEvenement(payload.evenement);
+    case 'supprimer_evenement':
+      return fsSupprimerEvenement(payload.id);
     case 'ajouter_utilisateur':
       return fsAjouterUtilisateur(payload.utilisateur);
     case 'modifier_utilisateur':

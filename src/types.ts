@@ -6,6 +6,7 @@ export type PageId =
   | 'produits'
   | 'categories'
   | 'caisse'
+  | 'evenements'
   | 'credits'
   | 'historique'
   | 'stocks'
@@ -127,6 +128,40 @@ export interface Vente {
   montantPaye?: number;
   dateEcheanceCredit?: string;
   paiementsCredit?: PaiementCredit[];
+  evenementId?: string;
+  evenementNom?: string;
+  echanges?: EchangeVente[];
+}
+
+/**
+ * Trace d'un échange de produit effectué à partir d'un reçu existant.
+ */
+export interface EchangeVente {
+  id: string;
+  date: string;
+  motif?: string;
+  vendeur?: string;
+  modePaiement: ModePaiement;
+  lignesRetournees: LigneVente[];
+  lignesNouvelles: LigneVente[];
+  totalRetour: number;
+  totalNouveau: number;
+  /** Positif = supplément payé par le client ; Négatif = remboursement au client ; 0 = échange égal. */
+  difference: number;
+}
+
+/**
+ * Événement de vente privée / fête / concert avec prix spéciaux temporaires.
+ * Les prix normaux du catalogue ne sont jamais modifiés.
+ */
+export interface EvenementVente {
+  id: string;
+  nom: string;
+  description: string;
+  dateEvenement?: string;
+  actif: boolean;
+  prixSpeciaux: Record<string, number>;
+  dateCreation: string;
 }
 
 /**
@@ -214,6 +249,7 @@ export interface BaseDonnees {
   mouvementsStock: MouvementStock[];
   depenses: Depense[];
   apportsCaisse?: ApportCaisse[];
+  evenements?: EvenementVente[];
   utilisateurs: Utilisateur[];
   parametres: ParametresBoutique;
 }
@@ -245,6 +281,7 @@ export interface InfosBoutique {
 
 export type ActionAudit =
   | 'vente_annulee'
+  | 'vente_echangee'
   | 'ca_reinitialise'
   | 'produit_modifie'
   | 'produit_supprime'

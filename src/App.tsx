@@ -10,6 +10,7 @@ import ConnexionPage from './pages/ConnexionPage';
 import CreditsPage from './pages/CreditsPage';
 import DashboardPage from './pages/DashboardPage';
 import DepensesPage from './pages/DepensesPage';
+import EvenementsPage from './pages/EvenementsPage';
 import HistoriqueVentesPage from './pages/HistoriqueVentesPage';
 import MagasinPage from './pages/MagasinPage';
 import ParametresPage from './pages/ParametresPage';
@@ -42,6 +43,7 @@ import {
   sauvegarderBase,
   verifierRestaurationLocale,
 } from './services/database';
+import { ResultatEchange } from './services/echanges';
 import { verifierDepenseAutorisee } from './services/depenses';
 import {
   PayloadActionCloud,
@@ -75,6 +77,7 @@ import {
   BaseDonnees,
   Categorie,
   Depense,
+  EvenementVente,
   MouvementStock,
   PageId,
   PaiementCredit,
@@ -120,6 +123,7 @@ type CacheSnapshotsCloud = {
   mouvementsStock?: MouvementStock[];
   depenses?: Depense[];
   apportsCaisse?: ApportCaisse[];
+  evenements?: EvenementVente[];
   parametres?: Partial<ParametresBoutique>;
   utilisateurs?: Utilisateur[];
 };
@@ -139,6 +143,7 @@ export default function App() {
   const demandeSuperAdminRef = useRef(
     typeof window !== 'undefined' && estModeSuperAdminUrl(window.location.search)
   );
+  const [evenementActifId, setEvenementActifId] = useState<string | null>(null);
   const [menuMobileOuvert, setMenuMobileOuvert] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [authInitialise, setAuthInitialise] = useState(false);
@@ -263,6 +268,7 @@ export default function App() {
       'mouvementsStock',
       'depenses',
       'apportsCaisse',
+      'evenements',
       'utilisateurs',
     ] as const;
 
@@ -703,6 +709,14 @@ export default function App() {
             delete dernierSnapshotCloudRef.current.apportsCaisse;
             setDonnees((prev) => ({ ...prev, apportsCaisse }));
           },
+          onEvenements: (evenements) => {
+            if (collectionsAvecActionsEnAttente().has('evenements')) {
+              dernierSnapshotCloudRef.current.evenements = evenements;
+              return;
+            }
+            delete dernierSnapshotCloudRef.current.evenements;
+            setDonnees((prev) => ({ ...prev, evenements }));
+          },
           onParametres: (parametres) => {
             if (collectionsAvecActionsEnAttente(chargerFileAttenteCloud(shopIdRef.current)).has('parametres')) {
               dernierSnapshotCloudRef.current.parametres = parametres;
@@ -1141,6 +1155,7 @@ export default function App() {
     appliquerThemeDom(nouvelleBase.parametres.theme === 'sombre' ? 'sombre' : 'clair');
     setActionsEnAttente(chargerFileAttenteCloud(cible).length);
     setEmailsAutorises([]);
+    setEvenementActifId(null);
     setCloudActif(false);
     setCloudConnexionEnCours(Boolean(auth.currentUser));
     setGoogleErreur('');
@@ -1160,6 +1175,28 @@ export default function App() {
   };
 
   const peutVoirSuperAdmin = estSuperAdminGlobal && shopIdActif === SHOP_ID_PRINCIPAL;
+
+  const gererAccesSecretSuperAdmin = () => {
+    // Invisible et inactif sur les boutiques clients
+    if (shopIdRef.current !== SHOP_ID_PRINCIPAL) return;
+    if (session) {
+      if (peutVoirSuperAdmin) {
+        setPageActive('super_admin');
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        toast.info('Espace Super Admin', 'Accès multi-boutiques ouvert.');
+      } else {
+        toast.attention('Accès restreint', 'Connectez le compte Google Super Admin pour accéder à cet espace.');
+      }
+      return;
+    }
+    // Écran de connexion : lance la vérification Google directement dans le geste du 5e clic
+    demandeSuperAdminRef.current = true;
+    if (auth.currentUser) {
+      void activerSyncRef.current?.(auth.currentUser);
+      return;
+    }
+    void gererConnexionGoogleDepuisLogin();
+  };
 
   const changerPage = (page: PageId) => {
     if (!session) return;
@@ -1332,6 +1369,45 @@ export default function App() {
       `Facture ${cible.numeroFacture} (${cible.total.toLocaleString('fr-FR')} ${donneesRef.current.parametres.devise})`
     );
     toast.succes('Facture annulée', `${cible.numeroFacture} supprimée et stock restauré.`);
+  };
+
+  const effectuerEchangeVente = (resultat: ResultatEchange) => {
+    const { venteMiseAJour, echange, mouvements, deltaStockParProduit } = resultat;
+    setDonnees((prev) => ({
+      ...prev,
+      produits: prev.produits.map((p) => {
+        const delta = deltaStockParProduit[p.id];
+        if (!delta) return p;
+        return { ...p, stock: Math.max(0, p.stock + delta) };
+      }),
+      ventes: prev.ventes.map((v) => (v.id === venteMiseAJour.id ? venteMiseAJour : v)),
+      mouvementsStock: [...mouvements, ...prev.mouvementsStock],
+    }));
+    envoyerOuEnfiler(
+      {
+        type: 'effectuer_echange',
+        venteMiseAJour,
+        echange,
+        mouvements,
+        deltaStockParProduit,
+      },
+      "Impossible d'enregistrer l'échange en ligne."
+    );
+    const devise = donneesRef.current.parametres.devise;
+    const labelDiff =
+      echange.difference > 0
+        ? `supplément +${echange.difference.toLocaleString('fr-FR')} ${devise}`
+        : echange.difference < 0
+          ? `remboursement ${Math.abs(echange.difference).toLocaleString('fr-FR')} ${devise}`
+          : 'échange égal';
+    journaliserAction(
+      'vente_echangee',
+      `Échange reçu ${venteMiseAJour.numeroFacture} (${labelDiff})`
+    );
+    toast.succes(
+      'Échange effectué',
+      `Reçu ${venteMiseAJour.numeroFacture} mis à jour et stocks ajustés (${labelDiff}).`
+    );
   };
 
   const supprimerChiffreAffaires = () => {
@@ -1517,6 +1593,38 @@ export default function App() {
     toast.succes('Apport supprimé', `"${cible.libelle}" supprimé.`);
   };
 
+  const sauvegarderEvenement = (evenement: EvenementVente) => {
+    setDonnees((prev) => {
+      const existants = prev.evenements ?? [];
+      const trouve = existants.some((e) => e.id === evenement.id);
+      const suivants = trouve
+        ? existants.map((e) => (e.id === evenement.id ? evenement : e))
+        : [evenement, ...existants];
+      return { ...prev, evenements: suivants };
+    });
+    if (!evenement.actif && evenementActifId === evenement.id) {
+      setEvenementActifId(null);
+    }
+    envoyerOuEnfiler(
+      { type: 'sauvegarder_evenement', evenement },
+      "Impossible d'enregistrer la vente privée en ligne."
+    );
+  };
+
+  const supprimerEvenement = (id: string) => {
+    setDonnees((prev) => ({
+      ...prev,
+      evenements: (prev.evenements ?? []).filter((e) => e.id !== id),
+    }));
+    if (evenementActifId === id) {
+      setEvenementActifId(null);
+    }
+    envoyerOuEnfiler(
+      { type: 'supprimer_evenement', id },
+      'Impossible de supprimer la vente privée en ligne.'
+    );
+  };
+
   const restaurerBase = (nouvelleBase: BaseDonnees) => {
     setDonnees(nouvelleBase);
     if (cloudActifRef.current && cloudEstAdminRef.current) {
@@ -1628,6 +1736,9 @@ export default function App() {
         parametres={donnees.parametres}
         onConnexion={gererConnexion}
         onConnexionGoogle={gererConnexionGoogleDepuisLogin}
+        onAccesSecretSuperAdmin={
+          shopIdActif === SHOP_ID_PRINCIPAL ? gererAccesSecretSuperAdmin : undefined
+        }
         googleEnCours={googleEnCours}
         besoinConnexionGoogle={
           besoinConnexionGoogle ||
@@ -1665,6 +1776,9 @@ export default function App() {
         onFermerMobile={() => setMenuMobileOuvert(false)}
         masqueDesktop={menuDesktopMasque}
         onBasculerMasqueDesktop={basculerMenuDesktop}
+        onAccesSecretSuperAdmin={
+          shopIdActif === SHOP_ID_PRINCIPAL ? gererAccesSecretSuperAdmin : undefined
+        }
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -1758,13 +1872,39 @@ export default function App() {
               produits={donnees.produits}
               categories={donnees.categories}
               ventes={donnees.ventes}
+              evenements={donnees.evenements ?? []}
+              evenementActifId={evenementActifId}
+              onChangerEvenementActif={setEvenementActifId}
+              onAllerEvenements={
+                peutAccederPage(session.role, 'evenements')
+                  ? () => changerPage('evenements')
+                  : undefined
+              }
               parametres={donnees.parametres}
               nombreVentesExistantes={donnees.ventes.length}
               vendeurNom={session.nomUtilisateur || session.nom}
+              shopId={shopIdActif}
               onValiderVente={validerVente}
               onAjouterProduit={ajouterProduit}
               onModifierProduit={modifierProduit}
+              onEffectuerEchange={effectuerEchangeVente}
               peutModifierProduit={session.role !== 'caissier'}
+            />
+          )}
+
+          {pageCourante === 'evenements' && (
+            <EvenementsPage
+              evenements={donnees.evenements ?? []}
+              produits={donnees.produits}
+              categories={donnees.categories}
+              ventes={donnees.ventes}
+              devise={donnees.parametres.devise}
+              onSauvegarderEvenement={sauvegarderEvenement}
+              onSupprimerEvenement={supprimerEvenement}
+              onOuvrirEnCaisse={(id) => {
+                setEvenementActifId(id);
+                changerPage('caisse');
+              }}
             />
           )}
 
@@ -1783,10 +1923,14 @@ export default function App() {
           {pageCourante === 'historique' && (
             <HistoriqueVentesPage
               ventes={donnees.ventes}
+              produits={donnees.produits}
+              evenements={donnees.evenements ?? []}
               parametres={donnees.parametres}
               role={session.role}
+              vendeurNom={session.nom}
               onSupprimerVente={supprimerVente}
               onSupprimerChiffreAffaires={supprimerChiffreAffaires}
+              onEffectuerEchange={effectuerEchangeVente}
             />
           )}
 

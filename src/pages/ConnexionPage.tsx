@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Delete, Loader2, Lock, LogIn } from 'lucide-react';
 import PWAInstallButton from '../components/PWAInstallButton';
+import { creerEtatClicsSecret, enregistrerClicSecret } from '../services/tapSecret';
 import { ParametresBoutique } from '../types';
 
 interface ConnexionPageProps {
   parametres: ParametresBoutique;
   onConnexion: (pin: string) => boolean | Promise<boolean>;
   onConnexionGoogle?: () => void | Promise<void>;
+  onAccesSecretSuperAdmin?: () => void;
   googleEnCours?: boolean;
   besoinConnexionGoogle?: boolean;
   googleErreur?: string;
@@ -125,6 +127,7 @@ export default function ConnexionPage({
   parametres,
   onConnexion,
   onConnexionGoogle,
+  onAccesSecretSuperAdmin,
   googleEnCours = false,
   besoinConnexionGoogle = false,
   googleErreur = '',
@@ -136,9 +139,19 @@ export default function ConnexionPage({
   const [secousse, setSecousse] = useState(false);
   const [lienCopie, setLienCopie] = useState(false);
   const soumissionEnCoursRef = useRef(false);
+  const clicsLogoRef = useRef(creerEtatClicsSecret());
   const timerResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timerCopieRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dansNavigateurIntegre = useMemo(() => estNavigateurIntegre(), []);
+
+  const gererClicLogo = useCallback(() => {
+    if (!onAccesSecretSuperAdmin) return;
+    const { etatSuivant, declenche } = enregistrerClicSecret(clicsLogoRef.current, Date.now());
+    clicsLogoRef.current = etatSuivant;
+    if (declenche) {
+      onAccesSecretSuperAdmin();
+    }
+  }, [onAccesSecretSuperAdmin]);
 
   useEffect(() => {
     return () => {
@@ -342,12 +355,20 @@ export default function ConnexionPage({
 
         {/* En-tête de marque */}
         <div className="mb-6 text-center">
-          <img
-            src={parametres.logoDataUrl || '/pwa-192x192.png'}
-            alt={`Logo ${nomBoutique}`}
-            referrerPolicy="no-referrer"
-            className="mx-auto mb-3 h-14 w-14 rounded-2xl border border-cyan-300/40 object-cover shadow-[0_8px_24px_rgba(37,99,235,0.45)] md:hidden"
-          />
+          <button
+            type="button"
+            onClick={gererClicLogo}
+            aria-label={`Logo ${nomBoutique}`}
+            className="mx-auto mb-3 block rounded-2xl focus:outline-none active:scale-95 transition-transform md:hidden"
+          >
+            <img
+              src={parametres.logoDataUrl || '/pwa-192x192.png'}
+              alt=""
+              draggable={false}
+              referrerPolicy="no-referrer"
+              className="h-14 w-14 select-none rounded-2xl border border-cyan-300/40 object-cover shadow-[0_8px_24px_rgba(37,99,235,0.45)]"
+            />
+          </button>
           <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
             <span>{titreDebut}</span>
             {titreFin && <span className="text-[#FF951C]">{titreFin}</span>}
@@ -365,12 +386,20 @@ export default function ConnexionPage({
         {/* Corps 2 colonnes (Logo officiel à gauche sur tablette/desktop + Clavier PIN à droite) */}
         <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-[215px_1fr] md:gap-8">
           <div className="hidden items-center justify-center md:flex">
-            <img
-              src={parametres.logoDataUrl || '/pwa-512x512.png'}
-              alt={`Logo ${nomBoutique}`}
-              referrerPolicy="no-referrer"
-              className="h-44 w-44 rounded-3xl border border-cyan-300/45 object-cover shadow-[0_14px_34px_rgba(37,99,235,0.5)]"
-            />
+            <button
+              type="button"
+              onClick={gererClicLogo}
+              aria-label={`Logo ${nomBoutique}`}
+              className="rounded-3xl focus:outline-none active:scale-95 transition-transform"
+            >
+              <img
+                src={parametres.logoDataUrl || '/pwa-512x512.png'}
+                alt=""
+                draggable={false}
+                referrerPolicy="no-referrer"
+                className="h-44 w-44 select-none rounded-3xl border border-cyan-300/45 object-cover shadow-[0_14px_34px_rgba(37,99,235,0.5)]"
+              />
+            </button>
           </div>
 
           <div className="mx-auto w-full max-w-[300px] space-y-4">

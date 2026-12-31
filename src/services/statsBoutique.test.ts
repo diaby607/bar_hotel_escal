@@ -129,3 +129,62 @@ test('filtrerVentesParPeriode et filtrerDepensesParPeriode filtrent par jour et 
   assert.equal(filtrerVentesParPeriode(ventes, 'mois', ref).length, 2);
   assert.equal(filtrerDepensesParPeriode(depenses, 'jour', ref).length, 1);
 });
+
+test('calculerStatsCompletesBoutique ventile les suppléments d échange par mode de paiement', () => {
+  const ventesAvecEchange: Vente[] = [
+    {
+      id: 've1',
+      numeroFacture: 'FAC-E1',
+      date: '2026-12-15T11:00:00',
+      clientNom: 'Client Echange',
+      modePaiement: 'Especes',
+      lignes: [
+        {
+          produitId: 'p1',
+          reference: 'R1',
+          nomProduit: 'Jus Mangue',
+          quantite: 3,
+          prixAchatUnitaire: 300,
+          prixUnitaire: 500,
+          sousTotal: 1500,
+        },
+      ],
+      total: 1500,
+      echanges: [
+        {
+          id: 'ech1',
+          date: '2026-12-15T11:10:00',
+          modePaiement: 'Orange Money',
+          lignesRetournees: [
+            {
+              produitId: 'p1',
+              reference: 'R1',
+              nomProduit: 'Jus Mangue',
+              quantite: 1,
+              prixAchatUnitaire: 300,
+              prixUnitaire: 500,
+              sousTotal: 500,
+            },
+          ],
+          lignesNouvelles: [
+            {
+              produitId: 'p1',
+              reference: 'R1',
+              nomProduit: 'Jus Mangue',
+              quantite: 2,
+              prixAchatUnitaire: 300,
+              prixUnitaire: 500,
+              sousTotal: 1000,
+            },
+          ],
+          totalRetour: 500,
+          totalNouveau: 1000,
+          difference: 500,
+        },
+      ],
+    },
+  ];
+  const st = calculerStatsCompletesBoutique(ventesAvecEchange, [], produits, [], ref);
+  assert.equal(st.parModePaiement.find((m) => m.mode === 'Especes')?.montant, 1000);
+  assert.equal(st.parModePaiement.find((m) => m.mode === 'Orange Money')?.montant, 500);
+});
