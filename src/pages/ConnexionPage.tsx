@@ -361,18 +361,23 @@ export default function ConnexionPage({
           <button
             type="button"
             onClick={gererClicLogo}
+            onContextMenu={(e) => e.preventDefault()}
             aria-label={`Logo ${nomBoutique}`}
-            className="mx-auto mb-3 block rounded-2xl focus:outline-none active:scale-95 transition-transform md:hidden"
+            className="mx-auto mb-2 block touch-manipulation select-none rounded-2xl p-1.5 transition-transform active:scale-95 focus:outline-none md:hidden"
           >
             <img
               src={parametres.logoDataUrl || '/pwa-192x192.png'}
               alt=""
               draggable={false}
               referrerPolicy="no-referrer"
-              className="h-14 w-14 select-none rounded-2xl border border-cyan-300/40 object-cover shadow-[0_8px_24px_rgba(37,99,235,0.45)]"
+              className="pointer-events-none h-16 w-16 select-none rounded-2xl border border-cyan-300/40 object-cover shadow-[0_8px_24px_rgba(37,99,235,0.45)]"
             />
           </button>
-          <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+          <h1
+            onClick={gererClicLogo}
+            onContextMenu={(e) => e.preventDefault()}
+            className="inline-block touch-manipulation select-none text-3xl font-extrabold tracking-tight text-white sm:text-4xl"
+          >
             <span>{titreDebut}</span>
             {titreFin && <span className="text-[#FF951C]">{titreFin}</span>}
           </h1>
@@ -392,15 +397,16 @@ export default function ConnexionPage({
             <button
               type="button"
               onClick={gererClicLogo}
+              onContextMenu={(e) => e.preventDefault()}
               aria-label={`Logo ${nomBoutique}`}
-              className="rounded-3xl focus:outline-none active:scale-95 transition-transform"
+              className="touch-manipulation select-none rounded-3xl transition-transform active:scale-95 focus:outline-none"
             >
               <img
                 src={parametres.logoDataUrl || '/pwa-512x512.png'}
                 alt=""
                 draggable={false}
                 referrerPolicy="no-referrer"
-                className="h-44 w-44 select-none rounded-3xl border border-cyan-300/45 object-cover shadow-[0_14px_34px_rgba(37,99,235,0.5)]"
+                className="pointer-events-none h-44 w-44 select-none rounded-3xl border border-cyan-300/45 object-cover shadow-[0_14px_34px_rgba(37,99,235,0.5)]"
               />
             </button>
           </div>

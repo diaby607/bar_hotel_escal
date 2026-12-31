@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Delete, Loader2, LogIn, Shield, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, CheckCircle2, Copy, Delete, Loader2, LogIn, Shield, X } from 'lucide-react';
 
 interface ModalCodeSuperAdminProps {
   ouvert: boolean;
@@ -14,6 +14,14 @@ interface ModalCodeSuperAdminProps {
 
 const LONGUEUR_PIN = 4;
 const TOUCHES_CLAVIER = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
+
+function estNavigateurIntegre(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /WhatsApp|FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|TikTok|BytedanceWebview|; wv\)/i.test(
+    ua
+  );
+}
 
 export default function ModalCodeSuperAdmin({
   ouvert,
@@ -30,8 +38,11 @@ export default function ModalCodeSuperAdmin({
   const [erreur, setErreur] = useState('');
   const [enCours, setEnCours] = useState(false);
   const [secousse, setSecousse] = useState(false);
+  const [lienCopie, setLienCopie] = useState(false);
   const soumissionRef = useRef(false);
   const timerResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerCopieRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dansNavigateurIntegre = useMemo(() => estNavigateurIntegre(), []);
 
   useEffect(() => {
     if (ouvert) {
@@ -40,12 +51,48 @@ export default function ModalCodeSuperAdmin({
       setErreur('');
       setEnCours(false);
       setSecousse(false);
+      setLienCopie(false);
       soumissionRef.current = false;
     }
     return () => {
       if (timerResetRef.current) clearTimeout(timerResetRef.current);
+      if (timerCopieRef.current) clearTimeout(timerCopieRef.current);
     };
   }, [ouvert]);
+
+  const copierLienSuperAdmin = useCallback(async () => {
+    if (typeof window === 'undefined') return;
+    const url = `${window.location.origin}/?mode=super-admin`;
+    let reussi = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        reussi = true;
+      }
+    } catch {
+      reussi = false;
+    }
+    if (!reussi) {
+      try {
+        const input = document.createElement('textarea');
+        input.value = url;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        reussi = document.execCommand('copy');
+        document.body.removeChild(input);
+      } catch {
+        reussi = false;
+      }
+    }
+    if (reussi) {
+      setLienCopie(true);
+      if (timerCopieRef.current) clearTimeout(timerCopieRef.current);
+      timerCopieRef.current = setTimeout(() => setLienCopie(false), 2500);
+    }
+  }, []);
 
   useEffect(() => {
     if (ouvert && etape === 'google' && estSuperAdminCloudConnecte) {
@@ -145,14 +192,14 @@ export default function ModalCodeSuperAdmin({
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-[#020B26]/80 p-4 backdrop-blur-sm"
+      className="pt-safe pb-safe fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-[#020B26]/80 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="titre-modal-super-admin"
       onClick={onFermer}
     >
       <div
-        className="relative w-full max-w-[360px] rounded-[24px] border border-cyan-300/50 bg-[#051B52] bg-gradient-to-br from-[#07266B] via-[#051B52] to-[#03123A] p-6 text-white shadow-[0_0_40px_rgba(34,211,238,0.28)]"
+        className="relative my-auto max-h-[92dvh] w-full max-w-[360px] overflow-y-auto rounded-[24px] border border-cyan-300/50 bg-[#051B52] bg-gradient-to-br from-[#07266B] via-[#051B52] to-[#03123A] p-6 text-white shadow-[0_0_40px_rgba(34,211,238,0.28)]"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -230,7 +277,7 @@ export default function ModalCodeSuperAdmin({
                   type="button"
                   disabled={enCours}
                   onClick={() => ajouterChiffre(chiffre)}
-                  className="flex h-13 items-center justify-center rounded-2xl border border-blue-300/35 bg-[#1B3E8C]/65 text-xl font-bold text-white shadow-sm transition-all hover:border-cyan-300/70 hover:bg-[#234DA8]/85 active:scale-95 disabled:opacity-60"
+                  className="flex h-13 touch-manipulation select-none items-center justify-center rounded-2xl border border-blue-300/35 bg-[#1B3E8C]/65 text-xl font-bold text-white shadow-sm transition-all hover:border-cyan-300/70 hover:bg-[#234DA8]/85 active:scale-95 disabled:opacity-60"
                 >
                   {chiffre}
                 </button>
@@ -240,7 +287,7 @@ export default function ModalCodeSuperAdmin({
                 type="button"
                 disabled={enCours || pin.length === 0}
                 onClick={toutEffacer}
-                className="flex h-13 items-center justify-center rounded-2xl border border-blue-300/25 bg-[#0F2C6B]/60 text-[11px] font-bold tracking-wide text-blue-100 transition-all hover:border-cyan-300/60 hover:bg-[#1B3E8C]/80 active:scale-95 disabled:opacity-40"
+                className="flex h-13 touch-manipulation select-none items-center justify-center rounded-2xl border border-blue-300/25 bg-[#0F2C6B]/60 text-[11px] font-bold tracking-wide text-blue-100 transition-all hover:border-cyan-300/60 hover:bg-[#1B3E8C]/80 active:scale-95 disabled:opacity-40"
                 aria-label="Tout effacer"
               >
                 EFFACER
@@ -250,7 +297,7 @@ export default function ModalCodeSuperAdmin({
                 type="button"
                 disabled={enCours}
                 onClick={() => ajouterChiffre('0')}
-                className="flex h-13 items-center justify-center rounded-2xl border border-blue-300/35 bg-[#1B3E8C]/65 text-xl font-bold text-white shadow-sm transition-all hover:border-cyan-300/70 hover:bg-[#234DA8]/85 active:scale-95 disabled:opacity-60"
+                className="flex h-13 touch-manipulation select-none items-center justify-center rounded-2xl border border-blue-300/35 bg-[#1B3E8C]/65 text-xl font-bold text-white shadow-sm transition-all hover:border-cyan-300/70 hover:bg-[#234DA8]/85 active:scale-95 disabled:opacity-60"
               >
                 0
               </button>
@@ -259,7 +306,7 @@ export default function ModalCodeSuperAdmin({
                 type="button"
                 disabled={enCours || pin.length === 0}
                 onClick={effacerDernier}
-                className="flex h-13 items-center justify-center rounded-2xl border border-blue-300/25 bg-[#0F2C6B]/60 text-blue-100 transition-all hover:border-cyan-300/60 hover:bg-[#1B3E8C]/80 active:scale-95 disabled:opacity-40"
+                className="flex h-13 touch-manipulation select-none items-center justify-center rounded-2xl border border-blue-300/25 bg-[#0F2C6B]/60 text-blue-100 transition-all hover:border-cyan-300/60 hover:bg-[#1B3E8C]/80 active:scale-95 disabled:opacity-40"
                 aria-label="Supprimer le dernier chiffre"
               >
                 <Delete className="h-5 w-5" />
@@ -289,7 +336,7 @@ export default function ModalCodeSuperAdmin({
               type="button"
               disabled={googleEnCours}
               onClick={() => void onConnexionGoogle()}
-              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-cyan-200/70 bg-white px-4 text-sm font-bold text-[#0A3072] shadow-md transition-all hover:bg-blue-50 active:scale-[0.99] disabled:opacity-70"
+              className="inline-flex h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border border-cyan-200/70 bg-white px-4 text-sm font-bold text-[#0A3072] shadow-md transition-all hover:bg-blue-50 active:scale-[0.99] disabled:opacity-70"
             >
               {googleEnCours ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -299,10 +346,31 @@ export default function ModalCodeSuperAdmin({
               <span>{googleEnCours ? 'Connexion...' : 'Connecter Google'}</span>
             </button>
 
+            {(dansNavigateurIntegre ||
+              googleErreur.toLowerCase().includes('chrome ou safari') ||
+              googleErreur.toLowerCase().includes('popup')) && (
+              <button
+                type="button"
+                onClick={() => void copierLienSuperAdmin()}
+                className="inline-flex h-10 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border border-cyan-300/50 bg-[#0F2C6B]/85 px-4 text-xs font-semibold text-cyan-100 transition-all hover:border-cyan-200 hover:bg-[#1B3E8C] active:scale-[0.99]"
+              >
+                {lienCopie ? (
+                  <Check className="h-4 w-4 text-emerald-300" />
+                ) : (
+                  <Copy className="h-4 w-4" />
+                )}
+                <span>
+                  {lienCopie
+                    ? 'Lien copié — collez-le dans Chrome ou Safari'
+                    : 'Copier le lien pour Chrome / Safari'}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onFermer}
-              className="h-9 w-full rounded-xl border border-blue-300/30 bg-transparent text-xs font-semibold text-blue-100 transition-colors hover:bg-white/10"
+              className="h-9 w-full touch-manipulation rounded-xl border border-blue-300/30 bg-transparent text-xs font-semibold text-blue-100 transition-colors hover:bg-white/10"
             >
               Annuler
             </button>

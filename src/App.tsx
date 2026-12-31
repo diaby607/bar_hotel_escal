@@ -1180,6 +1180,18 @@ export default function App() {
 
   const peutVoirSuperAdmin = estSuperAdminGlobal && shopIdActif === SHOP_ID_PRINCIPAL;
 
+  const autoOuvertureSuperAdminFaiteRef = useRef(false);
+  useEffect(() => {
+    if (autoOuvertureSuperAdminFaiteRef.current) return;
+    if (!authInitialise || shopIdActif !== SHOP_ID_PRINCIPAL) return;
+    if (!demandeSuperAdminRef.current) return;
+    autoOuvertureSuperAdminFaiteRef.current = true;
+    if (!peutVoirSuperAdmin) {
+      setGoogleErreur('');
+      setModalCodeSuperAdminOuvert(true);
+    }
+  }, [authInitialise, peutVoirSuperAdmin, shopIdActif]);
+
   const gererAccesSecretSuperAdmin = () => {
     // Invisible et inactif sur les boutiques clients
     if (shopIdRef.current !== SHOP_ID_PRINCIPAL) return;

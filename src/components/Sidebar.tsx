@@ -105,27 +105,24 @@ export default function Sidebar({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {/* En-tête de la marque */}
           <div className="flex items-center justify-between border-b border-slate-200 px-3.5 py-3 dark:border-slate-800">
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={gererClicLogo}
-                aria-label={`Logo ${parametres.nomBoutique}`}
-                className="shrink-0 rounded-lg focus:outline-none active:scale-95 transition-transform"
-              >
-                <img
-                  src={parametres.logoDataUrl || '/pwa-192x192.png'}
-                  alt=""
-                  draggable={false}
-                  referrerPolicy="no-referrer"
-                  className="h-8 w-8 select-none rounded-lg border border-slate-200 bg-slate-50 object-contain dark:border-slate-700 dark:bg-slate-800"
-                />
-              </button>
-              <div className="min-w-0">
-                <div className="truncate text-base font-bold tracking-tight text-slate-950 dark:text-white">
-                  {parametres.nomBoutique}
-                </div>
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={gererClicLogo}
+              onContextMenu={(e) => e.preventDefault()}
+              aria-label={`Logo ${parametres.nomBoutique}`}
+              className="flex min-h-[44px] min-w-0 flex-1 touch-manipulation select-none items-center gap-2.5 rounded-lg py-0.5 text-left transition-transform active:scale-[0.98] focus:outline-none"
+            >
+              <img
+                src={parametres.logoDataUrl || '/pwa-192x192.png'}
+                alt=""
+                draggable={false}
+                referrerPolicy="no-referrer"
+                className="pointer-events-none h-9 w-9 shrink-0 select-none rounded-lg border border-slate-200 bg-slate-50 object-contain dark:border-slate-700 dark:bg-slate-800"
+              />
+              <span className="min-w-0 truncate text-base font-bold tracking-tight text-slate-950 dark:text-white">
+                {parametres.nomBoutique}
+              </span>
+            </button>
             <button
               type="button"
               onClick={onFermerMobile}
